@@ -3,6 +3,8 @@ kind: Application
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background
   name: cv-runner
   namespace: argocd
 spec:
@@ -20,9 +22,9 @@ spec:
       selfHeal: true
     retry:
       backoff:
-        duration: 30s
+        duration: 15s
         factor: 2
-        maxDuration: 5m
+        maxDuration: 1m
       limit: -1
     syncOptions:
       - CreateNamespace=true

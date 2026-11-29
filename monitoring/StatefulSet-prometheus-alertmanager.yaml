@@ -5,8 +5,8 @@ metadata:
     app.kubernetes.io/instance: prometheus
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: alertmanager
-    app.kubernetes.io/version: v0.32.1
-    helm.sh/chart: alertmanager-1.36.0
+    app.kubernetes.io/version: v0.35.1
+    helm.sh/chart: alertmanager-2.5.2
   name: prometheus-alertmanager
   namespace: monitoring
 spec:
@@ -20,13 +20,51 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 59dca517324860ecff98ed6cc39d7af844dabf6f0cb111b27490c43afdc7ab1e
+        kubectl.kubernetes.io/default-container: alertmanager
       labels:
         app.kubernetes.io/instance: prometheus
         app.kubernetes.io/name: alertmanager
     spec:
       automountServiceAccountToken: true
       containers:
+        - args:
+            - --watched-dir=/etc/alertmanager
+            - --reload-url=http://127.0.0.1:9093/-/reload
+            - --listen-address=0.0.0.0:8080
+          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+              scheme: HTTP
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          name: alertmanager-configmap-reload
+          ports:
+            - containerPort: 8080
+              name: metrics
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+              scheme: HTTP
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsGroup: 65534
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /etc/alertmanager
+              name: config
         - args:
             - --storage.path=/alertmanager
             - --config.file=/etc/alertmanager/alertmanager.yml
@@ -36,12 +74,14 @@ spec:
                 fieldRef:
                   apiVersion: v1
                   fieldPath: status.podIP
-          image: quay.io/prometheus/alertmanager:v0.32.1
+          image: quay.io/prometheus/alertmanager:v0.35.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
-              path: /
+              path: /-/healthy
               port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
           name: alertmanager
           ports:
             - containerPort: 9093
@@ -49,8 +89,9 @@ spec:
               protocol: TCP
           readinessProbe:
             httpGet:
-              path: /
+              path: /-/ready
               port: http
+            periodSeconds: 10
           resources:
             limits:
               memory: 128Mi
@@ -58,9 +99,16 @@ spec:
               cpu: 10m
               memory: 32Mi
           securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
             runAsGroup: 65534
             runAsNonRoot: true
             runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - mountPath: /etc/alertmanager
               name: config
@@ -83,7 +131,9 @@ spec:
           secret:
             secretName: alertmanager-notifications
   volumeClaimTemplates:
-    - metadata:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
         name: storage
       spec:
         accessModes:

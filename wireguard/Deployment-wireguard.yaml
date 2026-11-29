@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: c7744e22abdf79d5002b4d0b42a0dc347450c66923ef9566d211906943740309
+        checksum/config: 0c78081e1fbd6421fd4de9eae3c1089d3b55b0b5e68584d9c754747a0cc192eb
       labels:
         app: wireguard
     spec:
@@ -84,7 +84,7 @@ spec:
                 secretKeyRef:
                   key: nextcloud-sso-secret
                   name: wireguard-secrets
-          image: docker.io/library/caddy:2.11.8-alpine@sha256:f6228111e5fafa1a5238258d0858e103f10599b8d1659a146e7726681a002bb9
+          image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
           name: caddy
           ports:
             - containerPort: 443
@@ -151,7 +151,7 @@ spec:
           command:
             - /bin/sh
             - -c
-          image: docker.io/library/alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
+          image: docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           name: setup-config
           volumeMounts:
             - mountPath: /config-template

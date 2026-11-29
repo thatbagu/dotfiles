@@ -4,7 +4,7 @@ metadata:
   labels:
     app: pihole
     app.kubernetes.io/name: pihole
-    chart: pihole-2.35.0
+    chart: pihole-2.39.0
     heritage: Helm
     release: pihole
   name: pihole
@@ -26,7 +26,7 @@ spec:
       annotations:
         checksum.config.adlists: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
         checksum.config.blacklist: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
-        checksum.config.dnsmasqConfig: fd88f81ef9ad57a9e42425a47df74b4ff6aa24b96749188679cf3b6560f62b4
+        checksum.config.dnsmasqConfig: 4464f101c82f9b9d2d0d38bc85e5b397b6724c4a87669bd384aa6662bb24c5b
         checksum.config.regex: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
         checksum.config.staticDhcpConfig: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
         checksum.config.whitelist: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546

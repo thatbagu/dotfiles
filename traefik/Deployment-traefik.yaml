@@ -5,7 +5,8 @@ metadata:
     app.kubernetes.io/instance: traefik-gateway-system
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: traefik
-    helm.sh/chart: traefik-40.0.0
+    app.kubernetes.io/version: v3.7.0
+    helm.sh/chart: traefik-43.0.0
   name: traefik
   namespace: gateway-system
 spec:
@@ -30,7 +31,7 @@ spec:
         app.kubernetes.io/instance: traefik-gateway-system
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: traefik-40.0.0
+        app.kubernetes.io/version: v3.7.0
     spec:
       automountServiceAccountToken: true
       containers:
@@ -50,8 +51,10 @@ spec:
             - --providers.kubernetesgateway
             - --providers.kubernetesgateway.statusaddress.ip=192.168.1.193
             - --entryPoints.web.proxyProtocol.trustedIPs=10.42.0.0/16
+            - --entryPoints.web.transport.lifeCycle.requestAcceptGraceTimeout=5s
             - --entryPoints.websecure.http.tls=true
             - --entryPoints.websecure.proxyProtocol.trustedIPs=10.42.0.0/16
+            - --entryPoints.websecure.transport.lifeCycle.requestAcceptGraceTimeout=5s
             - --log.level=INFO
           env:
             - name: POD_NAME

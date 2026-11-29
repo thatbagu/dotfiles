@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/instance: prometheus
     app.kubernetes.io/name: prometheus
     app.kubernetes.io/part-of: prometheus
-    app.kubernetes.io/version: v3.11.3
-    helm.sh/chart: prometheus-29.6.0
+    app.kubernetes.io/version: v3.16.0
+    helm.sh/chart: prometheus-31.0.0
   name: prometheus-server
   namespace: monitoring
 spec:
@@ -22,20 +22,21 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: prometheus-server
       labels:
         app.kubernetes.io/component: server
         app.kubernetes.io/instance: prometheus
         app.kubernetes.io/name: prometheus
         app.kubernetes.io/part-of: prometheus
-        app.kubernetes.io/version: v3.11.3
-        helm.sh/chart: prometheus-29.6.0
+        app.kubernetes.io/version: v3.16.0
     spec:
       containers:
         - args:
             - --watched-dir=/etc/config
             - --listen-address=0.0.0.0:8080
             - --reload-url=http://127.0.0.1:9090/-/reload
-          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.91.0
+          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -54,6 +55,12 @@ spec:
               port: metrics
               scheme: HTTP
             periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           volumeMounts:
             - mountPath: /etc/config
               name: config-volume
@@ -65,7 +72,7 @@ spec:
             - --web.console.libraries=/etc/prometheus/console_libraries
             - --web.console.templates=/etc/prometheus/consoles
             - --web.enable-lifecycle
-          image: quay.io/prometheus/prometheus:v3.11.3
+          image: quay.io/prometheus/prometheus:v3.16.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -96,6 +103,12 @@ spec:
             requests:
               cpu: 50m
               memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           volumeMounts:
             - mountPath: /etc/config
               name: config-volume
@@ -109,6 +122,8 @@ spec:
         runAsGroup: 65534
         runAsNonRoot: true
         runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
       serviceAccountName: prometheus-server
       terminationGracePeriodSeconds: 300
       volumes:

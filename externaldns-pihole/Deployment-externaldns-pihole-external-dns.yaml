@@ -5,8 +5,8 @@ metadata:
     app.kubernetes.io/instance: externaldns-pihole
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: external-dns
-    app.kubernetes.io/version: 0.21.0
-    helm.sh/chart: external-dns-1.21.1
+    app.kubernetes.io/version: 0.24.0
+    helm.sh/chart: external-dns-1.24.0
   name: externaldns-pihole-external-dns
   namespace: dns-system
 spec:
@@ -37,7 +37,6 @@ spec:
             - --provider=pihole
             - --pihole-tls-skip-verify
             - --txt-owner-id=k8s
-            - --pihole-api-version=6
             - --exclude-domains=nextcloud.egor.house
           env:
             - name: EXTERNAL_DNS_PIHOLE_SERVER
@@ -47,7 +46,7 @@ spec:
                 secretKeyRef:
                   key: password
                   name: externaldns-pihole
-          image: registry.k8s.io/external-dns/external-dns:v0.21.0
+          image: registry.k8s.io/external-dns/external-dns:v0.24.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 2

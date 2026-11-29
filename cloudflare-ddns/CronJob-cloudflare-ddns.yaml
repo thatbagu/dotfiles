@@ -16,7 +16,8 @@ spec:
                   CF_TOKEN=$(cat /secrets/api-token)
 
                   CURRENT_IP=$(curl -sf https://api.ipify.org)
-                  echo "Current public IP: $CURRENT_IP"
+
+                  echo "Public IP: $CURRENT_IP"
 
                   get_zone_id() {
                     ZONE_ID=$(curl -sf \

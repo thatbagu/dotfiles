@@ -6,8 +6,8 @@ metadata:
     app.kubernetes.io/instance: nextcloud
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: nextcloud
-    app.kubernetes.io/version: 33.0.3
-    helm.sh/chart: nextcloud-9.0.6
+    app.kubernetes.io/version: 35.0.3
+    helm.sh/chart: nextcloud-9.4.6
   name: nextcloud
   namespace: nextcloud
 spec:
@@ -46,6 +46,19 @@ spec:
                 secretKeyRef:
                   key: password
                   name: nextcloud-db
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST)/$(POSTGRES_DB)
+            - name: REDIS_HOST
+              value: nextcloud-valkey
+            - name: REDIS_HOST_PORT
+              value: "6379"
+            - name: REDIS_HOST_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: nextcloud-redis
+            - name: REDIS_URL
+              value: redis://:$(REDIS_HOST_PASSWORD)@$(REDIS_HOST):$(REDIS_HOST_PORT)
             - name: NEXTCLOUD_ADMIN_USER
               valueFrom:
                 secretKeyRef:
@@ -62,15 +75,6 @@ spec:
               value: 127.0.0.1,10.42.0.0/16,10.43.0.0/16
             - name: NEXTCLOUD_DATA_DIR
               value: /var/www/html/data
-            - name: REDIS_HOST
-              value: nextcloud-valkey
-            - name: REDIS_HOST_PORT
-              value: "6379"
-            - name: REDIS_HOST_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: nextcloud-redis
             - name: SSO_SECRET
               valueFrom:
                 secretKeyRef:
@@ -188,6 +192,8 @@ spec:
               name: nextcloud-hooks
               readOnly: true
               subPath: before-starting.sh
+      dnsConfig:
+        options: []
       securityContext:
         fsGroup: 33
       volumes:

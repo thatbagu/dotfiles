@@ -14,7 +14,7 @@ kind: ConfigMap
 metadata:
   labels:
     app: pihole
-    chart: pihole-2.35.0
+    chart: pihole-2.39.0
     heritage: Helm
     release: pihole
   name: pihole-custom-dnsmasq

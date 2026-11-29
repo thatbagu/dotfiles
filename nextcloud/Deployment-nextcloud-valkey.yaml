@@ -30,7 +30,7 @@ spec:
                 secretKeyRef:
                   key: password
                   name: nextcloud-redis
-          image: docker.io/valkey/valkey:8.1.11-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+          image: docker.io/valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
           name: valkey
           ports:
             - containerPort: 6379

@@ -17,9 +17,9 @@ spec:
   syncPolicy:
     retry:
       backoff:
-        duration: 30s
+        duration: 15s
         factor: 2
-        maxDuration: 5m
+        maxDuration: 1m
       limit: -1
     syncOptions:
       - CreateNamespace=true

@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: argocd-server
     app.kubernetes.io/part-of: argocd
-    app.kubernetes.io/version: v3.4.1
-    helm.sh/chart: argo-cd-9.5.12
+    app.kubernetes.io/version: v3.6.3
+    helm.sh/chart: argo-cd-10.20.0
   name: argocd-server
   namespace: argocd
 spec:
@@ -21,16 +21,15 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/cm: cb99df1760c4eddeaf206c7f0694d73851b68d4fd9e8f4d6a6006cbd97582383
-        checksum/cmd-params: 1cb344fe1448076f033215b8f079680cfab1468fba851e8a7eb968847cd31441
+        checksum/cm: 918d202a6dc6940a99bb7e4c25a76bbea6d6bc455f8b9b72e1ae66abc4a56d34
+        checksum/cmd-params: ed75dcf5032494b023dc935938b6b57b690c99bbebd72ed90cbe7a8ad2e9e9b1
       labels:
         app.kubernetes.io/component: server
         app.kubernetes.io/instance: argocd
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: argocd-server
         app.kubernetes.io/part-of: argocd
-        app.kubernetes.io/version: v3.4.1
-        helm.sh/chart: argo-cd-9.5.12
+        app.kubernetes.io/version: v3.6.3
     spec:
       affinity:
         nodeAffinity:
@@ -59,6 +58,12 @@ spec:
           env:
             - name: ARGOCD_SERVER_NAME
               value: argocd-server
+            - name: GRPC_ENABLE_TXT_SERVICE_CONFIG
+              valueFrom:
+                configMapKeyRef:
+                  key: server.grpc.enable.txt.service.config
+                  name: argocd-cmd-params-cm
+                  optional: true
             - name: ARGOCD_SERVER_INSECURE
               valueFrom:
                 configMapKeyRef:
@@ -105,6 +110,12 @@ spec:
               valueFrom:
                 configMapKeyRef:
                   key: server.disable.auth
+                  name: argocd-cmd-params-cm
+                  optional: true
+            - name: ARGOCD_SERVER_DISABLE_SWAGGER_UI
+              valueFrom:
+                configMapKeyRef:
+                  key: server.disable.swagger.ui
                   name: argocd-cmd-params-cm
                   optional: true
             - name: ARGOCD_SERVER_ENABLE_GZIP
@@ -173,6 +184,12 @@ spec:
                   key: server.tls.ciphers
                   name: argocd-cmd-params-cm
                   optional: true
+            - name: ARGOCD_TLS_CURVE_PREFERENCES
+              valueFrom:
+                configMapKeyRef:
+                  key: server.tls.curvepreferences
+                  name: argocd-cmd-params-cm
+                  optional: true
             - name: ARGOCD_SERVER_CONNECTION_STATUS_CACHE_EXPIRATION
               valueFrom:
                 configMapKeyRef:
@@ -203,6 +220,18 @@ spec:
                   key: redis.server
                   name: argocd-cmd-params-cm
                   optional: true
+            - name: REDIS_SENTINEL_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  key: redis.sentinel.hosts
+                  name: argocd-cmd-params-cm
+                  optional: true
+            - name: REDIS_SENTINEL_MASTER
+              valueFrom:
+                configMapKeyRef:
+                  key: redis.sentinel.master
+                  name: argocd-cmd-params-cm
+                  optional: true
             - name: REDIS_COMPRESSION
               valueFrom:
                 configMapKeyRef:
@@ -213,6 +242,12 @@ spec:
               valueFrom:
                 configMapKeyRef:
                   key: redis.db
+                  name: argocd-cmd-params-cm
+                  optional: true
+            - name: ARGOCD_REDIS_KEY_PREFIX
+              valueFrom:
+                configMapKeyRef:
+                  key: redis.key.prefix
                   name: argocd-cmd-params-cm
                   optional: true
             - name: REDIS_USERNAME
@@ -285,6 +320,12 @@ spec:
               valueFrom:
                 configMapKeyRef:
                   key: otlp.attrs
+                  name: argocd-cmd-params-cm
+                  optional: true
+            - name: ARGOCD_SERVER_OTLP_SAMPLE_RATIO
+              valueFrom:
+                configMapKeyRef:
+                  key: otlp.sample.ratio
                   name: argocd-cmd-params-cm
                   optional: true
             - name: ARGOCD_APPLICATION_NAMESPACES
@@ -365,7 +406,7 @@ spec:
                   key: server.sync.replace.allowed
                   name: argocd-cmd-params-cm
                   optional: true
-          image: quay.io/argoproj/argocd:v3.4.1
+          image: quay.io/argoproj/argocd:v3.6.3
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -423,6 +464,9 @@ spec:
       dnsPolicy: ClusterFirst
       nodeSelector:
         kubernetes.io/os: linux
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       serviceAccountName: argocd-server
       terminationGracePeriodSeconds: 30
       volumes:
@@ -435,6 +479,7 @@ spec:
           name: ssh-known-hosts
         - configMap:
             name: argocd-tls-certs-cm
+            optional: true
           name: tls-certs
         - configMap:
             name: argocd-styles-cm
