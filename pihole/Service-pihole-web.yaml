@@ -12,6 +12,7 @@ metadata:
   name: pihole-web
   namespace: pihole-system
 spec:
+  allocateLoadBalancerNodePorts: false
   externalTrafficPolicy: Local
   loadBalancerIP: 192.168.1.250
   ports:

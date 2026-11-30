@@ -10,6 +10,8 @@ spec:
       app: cv-tui
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: 6cec7b97509fbd7f0fa264400494679c7464fb50e3d274b90b68e2d4f8727722
       labels:
         app: cv-tui
     spec:

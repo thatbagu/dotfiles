@@ -10,9 +10,12 @@ spec:
       app: telegram-proxy
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: 1e440f57c7331d9799189c828078b62817cabeb50b1f706c6ae36e91523cf757
       labels:
         app: telegram-proxy
     spec:
+      automountServiceAccountToken: false
       containers:
         - args:
             - simple-run
@@ -39,3 +42,5 @@ spec:
             requests:
               cpu: 10m
               memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false

@@ -27,6 +27,7 @@ spec:
                     values:
                       - worker
               weight: 100
+      automountServiceAccountToken: false
       containers:
         - env: []
           image: docker.io/thatbagu/website:latest

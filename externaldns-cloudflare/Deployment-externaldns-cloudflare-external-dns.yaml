@@ -19,6 +19,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: 07dbfd0467fc239fd4e9c0e0205e925929a8b84897f4dde69c1e45ae405c3f63
       labels:
         app.kubernetes.io/instance: externaldns-cloudflare
         app.kubernetes.io/name: external-dns

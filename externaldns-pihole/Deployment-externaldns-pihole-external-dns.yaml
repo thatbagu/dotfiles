@@ -19,6 +19,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: 44afd3b5467238d0f0af9d0e77019cd81152880efecffc27a0d5c003bd565f53
       labels:
         app.kubernetes.io/instance: externaldns-pihole
         app.kubernetes.io/name: external-dns

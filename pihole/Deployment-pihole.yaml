@@ -30,6 +30,7 @@ spec:
         checksum.config.regex: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
         checksum.config.staticDhcpConfig: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
         checksum.config.whitelist: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546
+        nixlab.dev/secrets-hash: 77221d6536b90497f58b21ed77b71a02f17867e01f4b689db7b0b27f4745410b
       labels:
         app: pihole
         app.kubernetes.io/name: pihole

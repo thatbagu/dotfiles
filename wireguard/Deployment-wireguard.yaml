@@ -13,7 +13,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 0c78081e1fbd6421fd4de9eae3c1089d3b55b0b5e68584d9c754747a0cc192eb
+        checksum/config: bf88a4ffc9749b45c9e1a4dcdc6e936e2e9c73928eb12050c419d7617c4edd3e
+        nixlab.dev/secrets-hash: dc2628eb0de664c8d70eeaf4a4d0dbf5be4e60a1078956cda9d00140a26ce36f
       labels:
         app: wireguard
     spec:

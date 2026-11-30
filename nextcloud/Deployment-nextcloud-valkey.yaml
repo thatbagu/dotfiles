@@ -12,6 +12,8 @@ spec:
       app.kubernetes.io/name: nextcloud-valkey
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: c503dffa516fc21cc2f78b1ab881ccf0d39766a9b4c45e114942495fa5b4867f
       labels:
         app.kubernetes.io/name: nextcloud-valkey
     spec:

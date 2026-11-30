@@ -13,6 +13,8 @@ spec:
   serviceName: nextcloud-db
   template:
     metadata:
+      annotations:
+        nixlab.dev/secrets-hash: d69ccf521fe4c34573efc307c98a071511212179d3f2cba20c9f73c04f0bee0b
       labels:
         app.kubernetes.io/name: nextcloud-db
     spec:

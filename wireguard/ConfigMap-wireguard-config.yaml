@@ -89,7 +89,7 @@ data:
     [Peer]
     PublicKey = __SERVER_PUBLIC_KEY__
     Endpoint = __WG_SERVER_ENDPOINT__:51820
-    AllowedIPs = 192.168.1.100/28
+    AllowedIPs = 192.168.1.100/28, 192.168.1.250/32
     PersistentKeepalive = 25
   wg0.conf.template: |+
     [Interface]

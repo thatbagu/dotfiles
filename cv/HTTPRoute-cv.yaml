@@ -1,6 +1,8 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
+  annotations:
+    nixlab.dev/exposure: public
   labels:
     app.kubernetes.io/name: cv
   name: cv

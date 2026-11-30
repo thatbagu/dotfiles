@@ -12,8 +12,9 @@ spec:
       labels:
         app: signal-proxy
     spec:
+      automountServiceAccountToken: false
       containers:
-        - image: nginx:stable-alpine
+        - image: docker.io/library/nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
           name: signal-proxy
           ports:
             - containerPort: 443
@@ -26,6 +27,8 @@ spec:
             requests:
               cpu: 10m
               memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
           volumeMounts:
             - mountPath: /etc/nginx/nginx.conf
               name: config

@@ -37,15 +37,19 @@ spec:
                     # Optional 4th argument pins the record to a fixed IP.
                     IP="${4:-$CURRENT_IP}"
 
+                    # A failed lookup isn't "no record": creating one would duplicate it.
                     RECORD=$(curl -sf \
                       "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?type=A&name=$DOMAIN" \
-                      -H "Authorization: Bearer $CF_TOKEN")
+                      -H "Authorization: Bearer $CF_TOKEN") \
+                      && echo "$RECORD" | jq -e '.success' > /dev/null \
+                      || { echo "ERROR: Could not look up the A record for $DOMAIN" >&2; return 1; }
 
                     CF_IP=$(echo "$RECORD" | jq -r '.result[0].content')
+                    CF_PROXIED=$(echo "$RECORD" | jq -r '.result[0].proxied')
                     RECORD_ID=$(echo "$RECORD" | jq -r '.result[0].id')
 
-                    if [ "$IP" = "$CF_IP" ]; then
-                      echo "IP unchanged for $DOMAIN: $IP"
+                    if [ "$IP" = "$CF_IP" ] && [ "$PROXIED" = "$CF_PROXIED" ]; then
+                      echo "Unchanged: $DOMAIN at $IP (proxied: $PROXIED)"
                       return 0
                     fi
 
@@ -68,14 +72,17 @@ spec:
                     echo "Updated $DOMAIN to $IP"
                   }
 
+                  # Every record is tried; the run fails if any of them did.
+                  FAILED=0
                   ZONE_ID_0=$(get_zone_id "egor.house") || exit 1
                   ZONE_ID_1=$(get_zone_id "mlship.dev") || exit 1
-                  update_record "$ZONE_ID_0" "vpn.egor.house" false
-                  update_record "$ZONE_ID_0" "signal.egor.house" false
-                  update_record "$ZONE_ID_0" "telegram.egor.house" false
-                  update_record "$ZONE_ID_0" "nextcloud.egor.house" false 10.0.100.1
-                  update_record "$ZONE_ID_1" "mlship.dev" true
-                  update_record "$ZONE_ID_1" "ssh.mlship.dev" false
+                  update_record "$ZONE_ID_0" "vpn.egor.house" false || FAILED=1
+                  update_record "$ZONE_ID_0" "signal.egor.house" false || FAILED=1
+                  update_record "$ZONE_ID_0" "telegram.egor.house" false || FAILED=1
+                  update_record "$ZONE_ID_0" "nextcloud.egor.house" false 10.0.100.1 || FAILED=1
+                  update_record "$ZONE_ID_1" "mlship.dev" true || FAILED=1
+                  update_record "$ZONE_ID_1" "ssh.mlship.dev" false || FAILED=1
+                  exit $FAILED
               command:
                 - /bin/sh
                 - -c

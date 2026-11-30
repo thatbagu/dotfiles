@@ -21,6 +21,7 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: alertmanager
+        nixlab.dev/secrets-hash: ce97581d31c8b9da67ef4287fa261f097803bbe63513fb545d979e215de82aef
       labels:
         app.kubernetes.io/instance: prometheus
         app.kubernetes.io/name: alertmanager

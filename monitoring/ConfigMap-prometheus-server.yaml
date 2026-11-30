@@ -189,6 +189,21 @@ data:
         for: 30m
         labels:
           severity: warning
+      - alert: ArgoAppSyncUnknown
+        annotations:
+          summary: Argo CD can't tell whether app {{ $labels.name }} is in sync (a comparison
+            error?)
+        expr: argocd_app_info{sync_status="Unknown"} == 1
+        for: 30m
+        labels:
+          severity: warning
+      - alert: ArgoAppProgressingTooLong
+        annotations:
+          summary: Argo CD app {{ $labels.name }} has been Progressing for an hour
+        expr: argocd_app_info{health_status="Progressing"} == 1
+        for: 1h
+        labels:
+          severity: warning
     - name: nixlab.upgrades
       rules:
       - alert: NixlabUpgradeFailed
@@ -230,6 +245,46 @@ data:
         for: 10m
         labels:
           severity: warning
+      - alert: ScrapeJobMissing
+        annotations:
+          summary: Prometheus finds nothing to scrape for {{ $labels.job }} (its alerts
+            can't fire)
+        expr: absent(up{job="longhorn"}) or absent(up{job="cert-manager"}) or absent(up{job="smartctl"})
+          or absent(up{job="alertmanager"}) or absent(up{job="argocd"}) or absent(up{job="volsync"})
+        for: 15m
+        labels:
+          severity: warning
+      - alert: AlertmanagerFailedToSendAlerts
+        annotations:
+          summary: Alertmanager fails to send {{ $value | humanizePercentage }} of its
+            {{ $labels.integration }} notifications
+        expr: |
+          sum by (integration) (rate(alertmanager_notifications_failed_total[15m]))
+            / sum by (integration) (rate(alertmanager_notifications_total[15m])) > 0.01
+        for: 15m
+        labels:
+          severity: warning
+      - alert: PrometheusRuleFailures
+        annotations:
+          summary: Prometheus fails to evaluate rules in {{ $labels.rule_group }}
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        for: 15m
+        labels:
+          severity: critical
+      - alert: PrometheusConfigReloadFailed
+        annotations:
+          summary: Prometheus can't load its new configuration (it keeps the old one)
+        expr: max_over_time(prometheus_config_last_reload_successful[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+      - alert: AlertmanagerConfigReloadFailed
+        annotations:
+          summary: Alertmanager can't load its new configuration (it keeps the old one)
+        expr: max_over_time(alertmanager_config_last_reload_successful[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
     - name: essential.nodes
       rules:
       - alert: NodeFilesystemAlmostFull
@@ -247,6 +302,14 @@ data:
           summary: '{{ $labels.instance }} has {{ $value | humanizePercentage }} of its
             memory left'
         expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05
+        for: 15m
+        labels:
+          severity: warning
+      - alert: NodeSystemdUnitFailed
+        annotations:
+          summary: '{{ $labels.name }} failed on {{ $labels.instance }} (systemctl status
+            {{ $labels.name }})'
+        expr: node_systemd_unit_state{state="failed"} == 1
         for: 15m
         labels:
           severity: warning
@@ -587,8 +650,9 @@ data:
         source_labels:
         - __meta_kubernetes_service_annotation_prometheus_io_probe
     - {"job_name":"longhorn","kubernetes_sd_configs":[{"namespaces":{"names":["longhorn-system"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"longhorn-backend;manager","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scrape_interval":"60s"}
-    - {"job_name":"cert-manager","kubernetes_sd_configs":[{"namespaces":{"names":["dns-system"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"cert-manager;tcp-prometheus-servicemonitor","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scrape_interval":"60s"}
+    - {"job_name":"cert-manager","kubernetes_sd_configs":[{"namespaces":{"names":["dns-system"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"cert-manager;http-metrics","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scrape_interval":"60s"}
     - {"job_name":"smartctl","kubernetes_sd_configs":[{"role":"node"}],"relabel_configs":[{"regex":"([^:]+)(:[0-9]+)?","replacement":"$1:9633","source_labels":["__address__"],"target_label":"__address__"},{"source_labels":["__meta_kubernetes_node_name"],"target_label":"instance"}],"scrape_interval":"60s"}
+    - {"job_name":"alertmanager","kubernetes_sd_configs":[{"namespaces":{"names":["monitoring"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"prometheus-alertmanager;http","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scrape_interval":"60s"}
     - {"job_name":"argocd","kubernetes_sd_configs":[{"namespaces":{"names":["argocd"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"argocd-application-controller-metrics;http-metrics","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scrape_interval":"60s"}
     - {"job_name":"volsync","kubernetes_sd_configs":[{"namespaces":{"names":["volsync-system"]},"role":"endpoints"}],"relabel_configs":[{"action":"keep","regex":"volsync-metrics;https","source_labels":["__meta_kubernetes_service_name","__meta_kubernetes_endpoint_port_name"]}],"scheme":"https","scrape_interval":"60s","tls_config":{"insecure_skip_verify":true}}
 
