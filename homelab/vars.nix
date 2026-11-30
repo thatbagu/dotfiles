@@ -64,8 +64,9 @@
   };
 
   nextcloud.enable = true;
-  signalProxy.enable = true;
-  telegramProxy.enable = true;
+  # The Signal and Telegram proxies: catalog apps since v0.33.0.
+  apps.signal-proxy.enable = true;
+  apps.telegram-proxy.enable = true;
   sso.enable = false;
 
   # HAProxy in front of nginx: shares :443 with the Telegram proxy, serves
@@ -73,6 +74,9 @@
   # inbound :22, so the public one is `ssh -p 2001 ssh.mlship.dev` (router
   # :2001 -> here).
   edge = {
+    # Explicit: it was on only because the Telegram proxy turns it on, so
+    # turning that off would have dropped mlship.dev and the SSH TUI.
+    enable = true;
     domains = [ "mlship.dev" ];
     tcp."22" = "cv-tui.cv.svc.cluster.local:2222";
     tcp."2001" = "cv-tui.cv.svc.cluster.local:2222";
@@ -172,7 +176,9 @@
       ip = "10.0.100.20";
       group = "friends";
       publicKeySecret = "dsh_wg_public_key";
-      allowedIPs = "192.168.1.100/28";
+      # Pi-hole (192.168.1.250) too: the client's DNS server, unreachable
+      # without it (no name resolution while connected).
+      allowedIPs = "192.168.1.100/28, 192.168.1.250/32";
       description = "friend access to limited services";
       enabled = true;
     };
