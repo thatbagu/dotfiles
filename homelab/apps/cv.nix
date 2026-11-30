@@ -26,6 +26,9 @@ nixlab.webApp {
   name = "cv";
   inherit namespace;
   host = "mlship.dev";
+  # Reached from the internet (through Cloudflare and the edge proxy):
+  # apps are LAN-only unless they say so (v0.33.0).
+  exposure = "public";
   image = "docker.io/thatbagu/website:latest";
   port = 80;
   replicas = 2;

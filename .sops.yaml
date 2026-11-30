@@ -1,6 +1,7 @@
 
 keys:
   - &primary age143w2r9lgdau07vd36w394pxmn27w6t84elwp9cyphdq0e0ukyedqp7vpy7
+  - &cluster age146u342c3qqxpq0aqcuum0d5kt0lchqwgts2wnddj2pxyn26zpcvq93zmra
 creation_rules:
   - path_regex: secrets/k8s/.*\.yaml$
     unencrypted_regex: ^(apiVersion|kind|metadata|type|RESTIC_REPOSITORY|AWS_DEFAULT_REGION|AWS_ENDPOINTS|admin-user)$
@@ -8,6 +9,7 @@ creation_rules:
     key_groups:
       - age:
           - *primary
+          - *cluster
   - path_regex: .*secrets\.yaml$
     key_groups:
       - age:

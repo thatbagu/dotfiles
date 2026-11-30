@@ -64,8 +64,9 @@
   };
 
   nextcloud.enable = true;
-  signalProxy.enable = true;
-  telegramProxy.enable = true;
+  # The Signal and Telegram proxies: catalog apps since v0.33.0.
+  apps.signal-proxy.enable = true;
+  apps.telegram-proxy.enable = true;
   sso.enable = false;
 
   # HAProxy in front of nginx: shares :443 with the Telegram proxy, serves
