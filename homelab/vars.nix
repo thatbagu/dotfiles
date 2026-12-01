@@ -63,11 +63,15 @@
     ];
   };
 
-  nextcloud.enable = true;
+  # Nextcloud from the App Catalog (v0.34.0): VPN-only, with "Log in with
+  # VPN" through single sign-on.
+  apps.nextcloud.enable = true;
   # The Signal and Telegram proxies: catalog apps since v0.33.0.
   apps.signal-proxy.enable = true;
   apps.telegram-proxy.enable = true;
-  sso.enable = false;
+  # Single sign-on (Dex at auth.egor.house, VPN users only): VPN users are
+  # signed in by their VPN address, as wireguardUsers.<name>.ssoUser.
+  sso.enable = true;
 
   # HAProxy in front of nginx: shares :443 with the Telegram proxy, serves
   # mlship.dev, and forwards SSH to the CV's terminal UI. The ISP blocks
@@ -103,8 +107,7 @@
   # main itself is updated weekly (.github/workflows/update.yml).
   autoUpgrade.enable = true;
 
-  # Nightly Longhorn backups of every volume (and a Postgres dump of
-  # Nextcloud's database) to Cloudflare R2, keeping 14. Keys: SOPS
+  # Nightly Longhorn backups of every volume to Cloudflare R2, keeping 14. Keys: SOPS
   # backup_s3_access_key_id / backup_s3_secret_access_key.
   backups = {
     enable = true;
@@ -147,7 +150,7 @@
   wireguardUsers = {
     "egor-main" = {
       ip = "10.0.100.2";
-      nextcloudUser = "egor";
+      ssoUser = "egor";
       group = "admin";
       publicKeySecret = "egor_main_wg_public_key";
       allowedIPs = "0.0.0.0/0";
@@ -156,7 +159,7 @@
     };
     "anya-phone" = {
       ip = "10.0.100.11";
-      nextcloudUser = "anya";
+      ssoUser = "anya";
       group = "family";
       publicKeySecret = "anya_phone_wg_public_key";
       allowedIPs = "10.0.100.0/24, 192.168.1.250/32";
@@ -165,7 +168,7 @@
     };
     "anya-laptop" = {
       ip = "10.0.100.12";
-      nextcloudUser = "anya";
+      ssoUser = "anya";
       group = "family";
       publicKeySecret = "anya_laptop_wg_public_key";
       allowedIPs = "10.0.100.0/24, 192.168.1.250/32";

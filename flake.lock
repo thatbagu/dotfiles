@@ -743,16 +743,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796020401,
-        "narHash": "sha256-l3udlp8m7ofNnR68fj6KShm/AtrM7l54l5U6D8/3mHk=",
+        "lastModified": 1796060193,
+        "narHash": "sha256-jN9IHMzBWZ3NWino3W84fVdB7ipqh4ChFy8PRfyGbcE=",
         "owner": "thatbagu",
         "repo": "nixlab",
-        "rev": "ebc2da77f3bf48ddfcbf515f29da67b4ca9cad1d",
+        "rev": "e1aa92bd8423a79d77f96d87c528b0b75dd54204",
         "type": "github"
       },
       "original": {
         "owner": "thatbagu",
-        "ref": "v0.33.0",
+        "ref": "v0.34.0",
         "repo": "nixlab",
         "type": "github"
       }
