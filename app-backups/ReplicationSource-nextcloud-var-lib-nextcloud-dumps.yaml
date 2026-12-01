@@ -1,7 +1,7 @@
 apiVersion: volsync.backube/v1alpha1
 kind: ReplicationSource
 metadata:
-  name: nextcloud-nextcloud
+  name: nextcloud-var-lib-nextcloud-dumps
   namespace: nextcloud
 spec:
   restic:
@@ -9,13 +9,13 @@ spec:
     cacheStorageClassName: longhorn-nobackup
     copyMethod: Clone
     pruneIntervalDays: 7
-    repository: volsync-nextcloud-nextcloud
+    repository: volsync-nextcloud-var-lib-nextcloud-dumps
     retain:
       daily: 7
       monthly: 6
       weekly: 4
       within: 7d
     storageClassName: longhorn
-  sourcePVC: nextcloud-nextcloud
+  sourcePVC: nextcloud-var-lib-nextcloud-dumps
   trigger:
     schedule: 15 2 * * *

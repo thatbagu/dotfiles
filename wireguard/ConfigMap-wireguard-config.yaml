@@ -1,52 +1,107 @@
 apiVersion: v1
 data:
-  Caddyfile: |
+  Caddyfile: |+
     {
       admin off
       auto_https off
+      # A restart (certificate renewal) waits at most this long for open
+      # requests (one long download), not forever, with every site down.
+      grace_period 10s
     }
 
     :443 {
-      tls /certs/tls.crt /certs/tls.key
+      tls /certs/sso-tls/tls.crt /certs/sso-tls/tls.key
       header Strict-Transport-Security "max-age=15552000"
+      # Identity headers never come from a client, only from below: the one
+      # Caddy sets, and every other one Dex's authproxy connector reads
+      # (absent, Dex derives them from X-Remote-User).
+      request_header -X-Remote-User
+      request_header -X-Remote-User-Id
+      request_header -X-Remote-User-Name
+      request_header -X-Remote-User-Email
+      request_header -X-Remote-Group
+      request_header -X-Remote-Groups
 
-    @anya_laptop remote_ip 10.0.100.12
-    handle @anya_laptop {
-      reverse_proxy http://nextcloud.nextcloud.svc.cluster.local:8080 {
-        header_up Host nextcloud.egor.house
+    @auth_anya_laptop {
+      host auth.egor.house
+      remote_ip 10.0.100.12
+    }
+    handle @auth_anya_laptop {
+      reverse_proxy 127.0.0.1:5556 {
         header_up X-Remote-User "anya"
-        header_up X-Remote-Auth "{$NEXTCLOUD_SSO_SECRET}"
-        header_up X-Real-IP {remote_host}
+        # An address under auth.<domain>, never a mailbox: apps that
+        # make accounts from the email claim (Forgejo, Vaultwarden)
+        # need a valid one; Dex would send the bare name.
+        header_up X-Remote-User-Email "anya@auth.egor.house"
       }
     }
 
-
-    @anya_phone remote_ip 10.0.100.11
-    handle @anya_phone {
-      reverse_proxy http://nextcloud.nextcloud.svc.cluster.local:8080 {
-        header_up Host nextcloud.egor.house
+    @auth_anya_phone {
+      host auth.egor.house
+      remote_ip 10.0.100.11
+    }
+    handle @auth_anya_phone {
+      reverse_proxy 127.0.0.1:5556 {
         header_up X-Remote-User "anya"
-        header_up X-Remote-Auth "{$NEXTCLOUD_SSO_SECRET}"
-        header_up X-Real-IP {remote_host}
+        # An address under auth.<domain>, never a mailbox: apps that
+        # make accounts from the email claim (Forgejo, Vaultwarden)
+        # need a valid one; Dex would send the bare name.
+        header_up X-Remote-User-Email "anya@auth.egor.house"
       }
     }
 
-
-    @egor_main remote_ip 10.0.100.2
-    handle @egor_main {
-      reverse_proxy http://nextcloud.nextcloud.svc.cluster.local:8080 {
-        header_up Host nextcloud.egor.house
+    @auth_egor_main {
+      host auth.egor.house
+      remote_ip 10.0.100.2
+    }
+    handle @auth_egor_main {
+      reverse_proxy 127.0.0.1:5556 {
         header_up X-Remote-User "egor"
-        header_up X-Remote-Auth "{$NEXTCLOUD_SSO_SECRET}"
-        header_up X-Real-IP {remote_host}
+        # An address under auth.<domain>, never a mailbox: apps that
+        # make accounts from the email claim (Forgejo, Vaultwarden)
+        # need a valid one; Dex would send the bare name.
+        header_up X-Remote-User-Email "egor@auth.egor.house"
       }
     }
 
+    @auth_friend_test {
+      host auth.egor.house
+      remote_ip 10.0.100.20
+    }
+    handle @auth_friend_test {
+      reverse_proxy 127.0.0.1:5556 {
+        header_up X-Remote-User "friend-test"
+        # An address under auth.<domain>, never a mailbox: apps that
+        # make accounts from the email claim (Forgejo, Vaultwarden)
+        # need a valid one; Dex would send the bare name.
+        header_up X-Remote-User-Email "friend-test@auth.egor.house"
+      }
+    }
+
+      # Anyone else (apps exchanging codes, unknown peers): no identity.
+      @auth host auth.egor.house
+      handle @auth {
+        reverse_proxy 127.0.0.1:5556
+      }
+      handle {
+        respond "Not found" 404
+      }
+    }
+
+    nextcloud.egor.house:443 {
+      tls /certs/vpn-nextcloud-egor-house/tls.crt /certs/vpn-nextcloud-egor-house/tls.key
+    @vpn_users remote_ip 10.0.100.0/24
+    handle @vpn_users {
+      reverse_proxy http://nextcloud.nextcloud.svc.cluster.local:80 {
+        header_up X-Real-IP {remote_host}
+      }
+    }
 
       handle {
-        respond "VPN user not recognized" 403
+        respond "Not for this VPN user" 403
       }
     }
+
   anya-laptop: |
     [Interface]
     PrivateKey = __PASTE_ANYA-LAPTOP_PRIVATE_KEY_HERE__
@@ -69,6 +124,7 @@ data:
     Endpoint = __WG_SERVER_ENDPOINT__:51820
     AllowedIPs = 10.0.100.0/24, 192.168.1.250/32
     PersistentKeepalive = 25
+  dex.yaml: '{"connectors":[{"config":{"userHeader":"X-Remote-User"},"id":"vpn","name":"VPN","type":"authproxy"}],"enablePasswordDB":false,"issuer":"https://auth.egor.house","oauth2":{"responseTypes":["code"],"skipApprovalScreen":true},"staticClients":[{"id":"nextcloud","name":"nextcloud","redirectURIs":["https://nextcloud.egor.house/apps/user_oidc/code","https://nextcloud.egor.house/index.php/apps/user_oidc/code"],"secretEnv":"SSO_NEXTCLOUD_CLIENT_SECRET"}],"storage":{"type":"memory"},"web":{"http":"127.0.0.1:5556"}}'
   egor-main: |
     [Interface]
     PrivateKey = __PASTE_EGOR-MAIN_PRIVATE_KEY_HERE__
@@ -91,7 +147,7 @@ data:
     Endpoint = __WG_SERVER_ENDPOINT__:51820
     AllowedIPs = 192.168.1.100/28, 192.168.1.250/32
     PersistentKeepalive = 25
-  wg0.conf.template: |+
+  wg0.conf.template: |
     [Interface]
     Address = 10.0.100.1/24
     ListenPort = 51820
@@ -128,26 +184,6 @@ data:
     PostDown = iptables -D FORWARD -i wg0 -j WG-PEERS
     PostDown = iptables -F WG-PEERS
     PostDown = iptables -X WG-PEERS
-
-    [Peer]
-    PublicKey = __ANYA-LAPTOP_PUBLIC_KEY__
-    AllowedIPs = 10.0.100.12/32
-
-
-    [Peer]
-    PublicKey = __ANYA-PHONE_PUBLIC_KEY__
-    AllowedIPs = 10.0.100.11/32
-
-
-    [Peer]
-    PublicKey = __EGOR-MAIN_PUBLIC_KEY__
-    AllowedIPs = 10.0.100.2/32
-
-
-    [Peer]
-    PublicKey = __FRIEND-TEST_PUBLIC_KEY__
-    AllowedIPs = 10.0.100.20/32
-
 kind: ConfigMap
 metadata:
   name: wireguard-config

@@ -11,7 +11,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 871b05523e04eb08ad977df6286f286122473b93f40015c5d2b35ea9ad4b5a8a
+        checksum/config: 63fd0266140273561e19b3621920caa04e42bdc79ebd7061063e2ccacc6b5a7d
       labels:
         app: haproxy
     spec:

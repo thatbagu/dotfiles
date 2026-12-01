@@ -24,6 +24,7 @@ data:
     frontend f_https
       bind :443
       tcp-request inspect-delay 5s
+      tcp-request content reject if { req.ssl_sni -i auth.egor.house }
       tcp-request content reject if { req.ssl_sni -i nextcloud.egor.house }
       tcp-request content accept if { req.ssl_hello_type 1 }
       use_backend b_gateway_https if { req.ssl_sni -m str egor.house }

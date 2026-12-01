@@ -40,8 +40,8 @@ spec:
             - --domain-filter=egor.house
             - --provider=cloudflare
             - --exclude-domains=signal.egor.house
-            - --exclude-domains=nextcloud.egor.house
             - --annotation-filter=nixlab/public in (true)
+            - --exclude-domains=nextcloud.egor.house
           env:
             - name: CF_API_TOKEN
               valueFrom:

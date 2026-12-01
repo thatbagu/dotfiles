@@ -2,209 +2,76 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   labels:
-    app.kubernetes.io/component: app
-    app.kubernetes.io/instance: nextcloud
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: nextcloud
-    app.kubernetes.io/version: 35.0.3
-    helm.sh/chart: nextcloud-9.4.6
   name: nextcloud
   namespace: nextcloud
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/component: app
-      app.kubernetes.io/instance: nextcloud
       app.kubernetes.io/name: nextcloud
   strategy:
     type: Recreate
   template:
     metadata:
       annotations:
-        hooks-hash: 84a514fbea9714ed6a163972efb28cb3986b927eb51b4a80ed0e4be12c2233b6
-        nextcloud-config-hash: 0f404d3d97d4ddf6fd9b395e33b38df08d3dfb5b54bde98c76d98b8499c8e17e
-        nixlab.dev/secrets-hash: 32a9694315f819317d9ca7239da8302c5f092102b364d6800a1389c8b45325e8
-        php-config-hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        nixlab.dev/secrets-hash: 713043732ab4a23a5a07add02ead91f7e90804f6c0d70926c9ce7fff9bac0ee5
       labels:
-        app.kubernetes.io/component: app
-        app.kubernetes.io/instance: nextcloud
         app.kubernetes.io/name: nextcloud
     spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - preference:
+                matchExpressions:
+                  - key: node-role
+                    operator: In
+                    values:
+                      - worker
+              weight: 100
+      automountServiceAccountToken: false
       containers:
-        - env:
-            - name: POSTGRES_HOST
-              value: nextcloud-db
-            - name: POSTGRES_DB
-              value: nextcloud
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: db-username
-                  name: nextcloud-db
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: nextcloud-db
-            - name: DATABASE_URL
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST)/$(POSTGRES_DB)
-            - name: REDIS_HOST
-              value: nextcloud-valkey
-            - name: REDIS_HOST_PORT
-              value: "6379"
-            - name: REDIS_HOST_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: nextcloud-redis
-            - name: REDIS_URL
-              value: redis://:$(REDIS_HOST_PASSWORD)@$(REDIS_HOST):$(REDIS_HOST_PORT)
-            - name: NEXTCLOUD_ADMIN_USER
-              valueFrom:
-                secretKeyRef:
-                  key: nextcloud-username
-                  name: nextcloud-admin
-            - name: NEXTCLOUD_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: nextcloud-admin
-            - name: NEXTCLOUD_TRUSTED_DOMAINS
-              value: nextcloud.egor.house
-            - name: OPENMETRICS_ALLOWED_CLIENTS
-              value: 127.0.0.1,10.42.0.0/16,10.43.0.0/16
-            - name: NEXTCLOUD_DATA_DIR
-              value: /var/www/html/data
-            - name: SSO_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: secret
-                  name: nextcloud-sso
-          image: docker.io/library/nextcloud:33.0.10-apache
-          imagePullPolicy: IfNotPresent
-          livenessProbe:
-            failureThreshold: 3
-            httpGet:
-              httpHeaders:
-                - name: Host
-                  value: nextcloud.egor.house
-              path: /status.php
-              port: 80
-            initialDelaySeconds: 10
-            periodSeconds: 10
-            successThreshold: 1
-            timeoutSeconds: 5
+        - env: []
+          image: docker.io/nixlab-catalog/nextcloud:7f747afee42342e2
           name: nextcloud
           ports:
-            - containerPort: 80
+            - containerPort: 8380
               name: http
-              protocol: TCP
           readinessProbe:
-            failureThreshold: 3
-            httpGet:
-              httpHeaders:
-                - name: Host
-                  value: nextcloud.egor.house
-              path: /status.php
-              port: 80
-            initialDelaySeconds: 10
             periodSeconds: 10
-            successThreshold: 1
-            timeoutSeconds: 5
-          resources: {}
-          startupProbe:
-            failureThreshold: 30
-            httpGet:
-              httpHeaders:
-                - name: Host
-                  value: nextcloud.egor.house
-              path: /status.php
-              port: 80
-            initialDelaySeconds: 30
-            periodSeconds: 10
-            successThreshold: 1
-            timeoutSeconds: 5
+            tcpSocket:
+              port: 8380
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
           volumeMounts:
-            - mountPath: /var/www/
-              name: nextcloud-main
-              subPath: root
-            - mountPath: /var/www/html
-              name: nextcloud-main
-              subPath: html
-            - mountPath: /var/www/html/data
-              name: nextcloud-main
-              subPath: data
-            - mountPath: /var/www/html/config
-              name: nextcloud-main
-              subPath: config
-            - mountPath: /var/www/html/custom_apps
-              name: nextcloud-main
-              subPath: custom_apps
-            - mountPath: /var/www/tmp
-              name: nextcloud-main
-              subPath: tmp
-            - mountPath: /var/www/html/themes
-              name: nextcloud-main
-              subPath: themes
-            - mountPath: /var/www/html/config/maintenance.config.php
-              name: nextcloud-config
-              subPath: maintenance.config.php
-            - mountPath: /var/www/html/config/proxy.config.php
-              name: nextcloud-config
-              subPath: proxy.config.php
-            - mountPath: /var/www/html/config/.htaccess
-              name: nextcloud-config
-              subPath: .htaccess
-            - mountPath: /var/www/html/config/apache-pretty-urls.config.php
-              name: nextcloud-config
-              subPath: apache-pretty-urls.config.php
-            - mountPath: /var/www/html/config/apcu.config.php
-              name: nextcloud-config
-              subPath: apcu.config.php
-            - mountPath: /var/www/html/config/apps.config.php
-              name: nextcloud-config
-              subPath: apps.config.php
-            - mountPath: /var/www/html/config/autoconfig.php
-              name: nextcloud-config
-              subPath: autoconfig.php
-            - mountPath: /var/www/html/config/helm-metrics.config.php
-              name: nextcloud-config
-              subPath: helm-metrics.config.php
-            - mountPath: /var/www/html/config/redis.config.php
-              name: nextcloud-config
-              subPath: redis.config.php
-            - mountPath: /var/www/html/config/reverse-proxy.config.php
-              name: nextcloud-config
-              subPath: reverse-proxy.config.php
-            - mountPath: /var/www/html/config/s3.config.php
-              name: nextcloud-config
-              subPath: s3.config.php
-            - mountPath: /var/www/html/config/smtp.config.php
-              name: nextcloud-config
-              subPath: smtp.config.php
-            - mountPath: /var/www/html/config/swift.config.php
-              name: nextcloud-config
-              subPath: swift.config.php
-            - mountPath: /var/www/html/config/upgrade-disable-web.config.php
-              name: nextcloud-config
-              subPath: upgrade-disable-web.config.php
-            - mountPath: /docker-entrypoint-hooks.d/before-starting/helm.sh
-              name: nextcloud-hooks
+            - mountPath: /var/lib/nextcloud
+              name: nextcloud-var-lib-nextcloud
+            - mountPath: /var/lib/nextcloud-dumps
+              name: nextcloud-var-lib-nextcloud-dumps
+            - mountPath: /var/lib/postgresql
+              name: nextcloud-var-lib-postgresql
+            - mountPath: /nixlab/sso
+              name: sso
               readOnly: true
-              subPath: before-starting.sh
-      dnsConfig:
-        options: []
       securityContext:
-        fsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
       volumes:
-        - name: nextcloud-main
+        - name: nextcloud-var-lib-nextcloud
           persistentVolumeClaim:
-            claimName: nextcloud-nextcloud
-        - configMap:
-            name: nextcloud-config
-          name: nextcloud-config
-        - configMap:
-            defaultMode: 493
-            name: nextcloud-hooks
-          name: nextcloud-hooks
+            claimName: nextcloud-var-lib-nextcloud
+        - name: nextcloud-var-lib-nextcloud-dumps
+          persistentVolumeClaim:
+            claimName: nextcloud-var-lib-nextcloud-dumps
+        - name: nextcloud-var-lib-postgresql
+          persistentVolumeClaim:
+            claimName: nextcloud-var-lib-postgresql
+        - name: sso
+          secret:
+            secretName: sso-nextcloud

@@ -95,7 +95,7 @@ data:
           summary: '{{ $labels.cronjob }} hasn''t succeeded for {{ $value | humanizeDuration
             }}'
         expr: |
-          time() - kube_cronjob_status_last_successful_time{cronjob=~"backup-daily|nextcloud-db-dump|backup-offsite-copy"}
+          time() - kube_cronjob_status_last_successful_time{cronjob=~"backup-daily|backup-offsite-copy"}
             > 26 * 3600
         for: 30m
         labels:
@@ -105,7 +105,7 @@ data:
           summary: '{{ $labels.cronjob }} has existed for over a day without a successful
             run'
         expr: |
-          (time() - kube_cronjob_created{cronjob=~"backup-daily|nextcloud-db-dump|backup-offsite-copy"}) > 26 * 3600
+          (time() - kube_cronjob_created{cronjob=~"backup-daily|backup-offsite-copy"}) > 26 * 3600
             unless on (namespace, cronjob) kube_cronjob_status_last_successful_time
         for: 30m
         labels:

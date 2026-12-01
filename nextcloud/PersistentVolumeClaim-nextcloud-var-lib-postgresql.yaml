@@ -3,12 +3,14 @@ kind: PersistentVolumeClaim
 metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
-  name: nextcloud-db-dumps
+  labels:
+    app.kubernetes.io/name: nextcloud
+  name: nextcloud-var-lib-postgresql
   namespace: nextcloud
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 8Gi
+      storage: 10Gi
   storageClassName: longhorn

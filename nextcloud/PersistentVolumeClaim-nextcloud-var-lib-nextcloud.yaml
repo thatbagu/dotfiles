@@ -3,20 +3,14 @@ kind: PersistentVolumeClaim
 metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
-    helm.sh/resource-policy: keep
   labels:
-    app.kubernetes.io/component: app
-    app.kubernetes.io/instance: nextcloud
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: nextcloud
-    app.kubernetes.io/version: 35.0.3
-    helm.sh/chart: nextcloud-9.4.6
-  name: nextcloud-nextcloud
+  name: nextcloud-var-lib-nextcloud
   namespace: nextcloud
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 100Gi
+      storage: 50Gi
   storageClassName: longhorn

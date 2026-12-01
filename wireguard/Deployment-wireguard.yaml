@@ -13,8 +13,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: bf88a4ffc9749b45c9e1a4dcdc6e936e2e9c73928eb12050c419d7617c4edd3e
-        nixlab.dev/secrets-hash: dc2628eb0de664c8d70eeaf4a4d0dbf5be4e60a1078956cda9d00140a26ce36f
+        checksum/config: d13aca7085e325e63448264bff9adf150c59171bc22723b890fa00897286ad75
+        nixlab.dev/secrets-hash: 0d5953fbabeb019e09c7b8b0a1569bdafa7de4caaabdd096d4ab8b70981c7307
       labels:
         app: wireguard
     spec:
@@ -38,7 +38,7 @@ spec:
               value: 0.0.0.0/0
             - name: LOG_CONFS
               value: "true"
-          image: lscr.io/linuxserver/wireguard@sha256:b677c3f46d524921c8a7c91873479eb7bab190d098fddbbd887ce333ec078c90
+          image: lscr.io/linuxserver/wireguard:1.0.20260223-r0-ls128@sha256:b677c3f46d524921c8a7c91873479eb7bab190d098fddbbd887ce333ec078c90
           imagePullPolicy: IfNotPresent
           name: wireguard
           ports:
@@ -68,23 +68,39 @@ spec:
             - sh
             - -c
             - |
-              run() { caddy run --config /etc/caddy/Caddyfile --adapter caddyfile & pid=$!; }
+              run() {
+                awk -v certs=/certs 'function there(f, l) { if ((getline l < f) > 0) { close(f); return 1 } return 0 }
+              function keep(b, s) {
+                while (match(b, "tls /certs/[^/]+/")) {
+                  s = substr(b, RSTART + 11, RLENGTH - 12)
+                  if (!there(certs "/" s "/tls.crt") || !there(certs "/" s "/tls.key")) {
+                    print "no certificate " s " yet: its site waits" > "/dev/stderr"
+                    return 0
+                  }
+                  b = substr(b, RSTART + RLENGTH)
+                }
+                return 1
+              }
+              {
+                block = block $0 "\n"
+                depth += gsub(/[{]/, "{") - gsub(/[}]/, "}")
+                if (depth == 0) { if (keep(block)) printf "%s", block; block = "" }
+              }
+              END { printf "%s", block }
+              ' /etc/caddy/Caddyfile > /tmp/Caddyfile
+                caddy run --config /tmp/Caddyfile --adapter caddyfile & pid=$!
+              }
+              certs() { cat /certs/*/tls.crt | sha256sum; } 2>/dev/null
               trap 'kill -TERM $pid 2>/dev/null; wait $pid; exit 0' TERM INT
-              seen=$(sha256sum /certs/tls.crt); run
+              seen=$(certs); run
               while :; do
                 sleep 60 & wait $!
                 kill -0 $pid 2>/dev/null || exit 1
-                now=$(sha256sum /certs/tls.crt)
+                now=$(certs)
                 [ "$now" = "$seen" ] && continue
                 echo "certificate renewed: restarting Caddy"
                 kill -TERM $pid; wait $pid; seen=$now; run
               done
-          env:
-            - name: NEXTCLOUD_SSO_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: nextcloud-sso-secret
-                  name: wireguard-secrets
           image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
           name: caddy
           ports:
@@ -102,10 +118,31 @@ spec:
             - mountPath: /etc/caddy
               name: caddy-config
             - mountPath: /certs
-              name: nextcloud-tls
+              name: certs
               readOnly: true
             - mountPath: /data
               name: caddy-data
+        - args:
+            - dex
+            - serve
+            - /etc/dex/dex.yaml
+          env:
+            - name: SSO_NEXTCLOUD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: sso-nextcloud-client-secret
+                  name: wireguard-secrets
+          image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+          name: dex
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
+          volumeMounts:
+            - mountPath: /etc/dex
+              name: dex-config
       initContainers:
         - args:
             - |
@@ -116,20 +153,39 @@ spec:
               # Copy template to the config directory (a fresh volume doesn't
               # have wg_confs yet).
               mkdir -p /config/wg_confs
-              cp /config-template/wg0.conf.template /config/wg_confs/wg0.conf
+              conf=/config/wg_confs/wg0.conf
+              cp /config-template/wg0.conf.template "$conf"
 
-              # Replace server private key
-              sed -i "s|__SERVER_PRIVATE_KEY__|$(cat /secrets/server-private-key)|g" /config/wg_confs/wg0.conf
+              # A key from wireguard-secrets, if it's there and a WireGuard key (44
+              # characters of base64). Read into a variable first: in
+              # sed "s|..|$(cat ..)|" a failing cat doesn't fail the line.
+              key() {
+                k=$(cat "/secrets/$1" 2>/dev/null) || return 1
+                printf '%s' "$k" | grep -Eqx '[A-Za-z0-9+/]{43}=' || return 1
+                printf '%s' "$k"
+              }
 
-              # Replace user public keys from SOPS secrets
-              sed -i "s|__ANYA-LAPTOP_PUBLIC_KEY__|$(cat /secrets/anya_laptop_wg_public_key)|g" /config/wg_confs/wg0.conf
+              if ! server_key=$(key server-private-key); then
+                echo "ERROR: wireguard-secrets has no valid server-private-key: no VPN without it." >&2
+                exit 1
+              fi
+              sed -i "s|__SERVER_PRIVATE_KEY__|$server_key|" "$conf"
 
-              sed -i "s|__ANYA-PHONE_PUBLIC_KEY__|$(cat /secrets/anya_phone_wg_public_key)|g" /config/wg_confs/wg0.conf
-
-              sed -i "s|__EGOR-MAIN_PUBLIC_KEY__|$(cat /secrets/egor_main_wg_public_key)|g" /config/wg_confs/wg0.conf
-
-              sed -i "s|__FRIEND-TEST_PUBLIC_KEY__|$(cat /secrets/dsh_wg_public_key)|g" /config/wg_confs/wg0.conf
-
+              # Each user's peer: name, its key in wireguard-secrets, address.
+              peers=0 missing=0
+              peer() {
+                if k=$(key "$2"); then
+                  printf '\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$k" "$3" >> "$conf"
+                  peers=$((peers + 1))
+                else
+                  echo "WARNING: VPN user $1 left out: wireguard-secrets has no valid key $2 (yet?). The other users work; restart the pod once it's there." >&2
+                  missing=$((missing + 1))
+                fi
+              }
+              peer anya-laptop anya_laptop_wg_public_key 10.0.100.12
+              peer anya-phone anya_phone_wg_public_key 10.0.100.11
+              peer egor-main egor_main_wg_public_key 10.0.100.2
+              peer friend-test dsh_wg_public_key 10.0.100.20
 
               # For client configs, replace server public key and endpoint
               SERVER_PUBLIC_KEY=$(cat /secrets/server-public-key)
@@ -146,9 +202,9 @@ spec:
               done
 
               # Set proper permissions
-              chmod 600 /config/wg_confs/wg0.conf
+              chmod 600 "$conf"
 
-              echo "WireGuard config ready with 4 users"
+              echo "WireGuard config ready with $peers users ($missing left out)"
           command:
             - /bin/sh
             - -c
@@ -177,12 +233,34 @@ spec:
           name: lib-modules
         - configMap:
             items:
+              - key: dex.yaml
+                path: dex.yaml
+            name: wireguard-config
+          name: dex-config
+        - configMap:
+            items:
               - key: Caddyfile
                 path: Caddyfile
             name: wireguard-config
           name: caddy-config
-        - name: nextcloud-tls
-          secret:
-            secretName: nextcloud-tls
+        - name: certs
+          projected:
+            sources:
+              - secret:
+                  items:
+                    - key: tls.crt
+                      path: sso-tls/tls.crt
+                    - key: tls.key
+                      path: sso-tls/tls.key
+                  name: sso-tls
+                  optional: true
+              - secret:
+                  items:
+                    - key: tls.crt
+                      path: vpn-nextcloud-egor-house/tls.crt
+                    - key: tls.key
+                      path: vpn-nextcloud-egor-house/tls.key
+                  name: vpn-nextcloud-egor-house
+                  optional: true
         - emptyDir: {}
           name: caddy-data

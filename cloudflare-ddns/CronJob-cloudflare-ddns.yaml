@@ -79,14 +79,13 @@ spec:
                   update_record "$ZONE_ID_0" "vpn.egor.house" false || FAILED=1
                   update_record "$ZONE_ID_0" "signal.egor.house" false || FAILED=1
                   update_record "$ZONE_ID_0" "telegram.egor.house" false || FAILED=1
-                  update_record "$ZONE_ID_0" "nextcloud.egor.house" false 10.0.100.1 || FAILED=1
                   update_record "$ZONE_ID_1" "mlship.dev" true || FAILED=1
                   update_record "$ZONE_ID_1" "ssh.mlship.dev" false || FAILED=1
                   exit $FAILED
               command:
                 - /bin/sh
                 - -c
-              image: badouralix/curl-jq@sha256:7f3c18b2a7d72e8f6f89d5395f171d37a83d6015b6de718e5f4c5396305981b7
+              image: docker.io/badouralix/curl-jq:latest@sha256:7f3c18b2a7d72e8f6f89d5395f171d37a83d6015b6de718e5f4c5396305981b7
               name: ddns
               volumeMounts:
                 - mountPath: /secrets

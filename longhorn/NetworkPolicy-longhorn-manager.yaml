@@ -28,16 +28,6 @@ spec:
         - podSelector:
             matchLabels:
               app: longhorn-driver-deployer
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: monitoring
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: prometheus
-      ports:
-        - port: 9500
-          protocol: TCP
   podSelector:
     matchLabels:
       app: longhorn-manager

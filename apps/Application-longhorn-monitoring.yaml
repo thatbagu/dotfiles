@@ -2,18 +2,18 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   annotations:
-    argocd.argoproj.io/sync-wave: "5"
+    argocd.argoproj.io/sync-wave: "1"
   finalizers:
     - resources-finalizer.argocd.argoproj.io/background
-  name: nextcloud-db-dump
+  name: longhorn-monitoring
   namespace: argocd
 spec:
   destination:
-    namespace: nextcloud
+    namespace: longhorn-system
     server: https://kubernetes.default.svc
   project: default
   source:
-    path: ./nextcloud-db-dump
+    path: ./longhorn-monitoring
     repoURL: https://github.com/thatbagu/dotfiles.git
     targetRevision: k8s-rendered
   syncPolicy:
