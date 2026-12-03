@@ -3,7 +3,7 @@
 # ...) to their latest. If the manifests render and every homelab node builds,
 # the update goes straight to main (the nodes pick it up that night, see
 # autoUpgrade in homelab/vars.nix); otherwise, or when nixlab changes its major
-# version, it arrives as a pull request.
+# version (in 0.x: its minor one), it arrives as a pull request.
 # Note: the desktops share these inputs but aren't built here.
 name: Weekly updates
 
@@ -50,8 +50,11 @@ jobs:
             [ "$old" = "$new" ] && echo "nixlab: $old (latest)" || echo "nixlab: $old -> $new"
             git diff --stat flake.lock | tail -1
             echo "EOF"
-            # A new major version (v1 -> v2) may need changes: never auto-merge it.
-            [ "${old%%.*}" = "${new%%.*}" ] && echo "major=" || echo "major=nixlab $old -> $new"
+            # A release that may need changes is never auto-merged: a new major
+            # version (v1 -> v2), and in 0.x a new minor one (v0.34 -> v0.35:
+            # those carry breaking changes; only patches merge by themselves).
+            series() { local v=${1#v}; if [ "${v%%.*}" = 0 ]; then v=${v#*.}; echo "0.${v%%.*}"; else echo "${v%%.*}"; fi; }
+            [ "$(series "$old")" = "$(series "$new")" ] && echo "major=" || echo "major=nixlab $old -> $new"
             git diff --quiet && echo "changed=false" || echo "changed=true"
           } >> "$GITHUB_OUTPUT"
 
