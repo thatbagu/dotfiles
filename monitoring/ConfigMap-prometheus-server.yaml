@@ -429,6 +429,7 @@ data:
         for: 30m
         labels:
           severity: warning
+          side: native
       - alert: NixlabHandoverWaiting
         annotations:
           description: 'Why: kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }}
@@ -441,6 +442,7 @@ data:
         for: 30m
         labels:
           severity: warning
+          side: kubernetes
       - alert: NixlabHandoverStuck
         annotations:
           description: 'It''s tried again, less and less often, but fails: journalctl
@@ -453,6 +455,7 @@ data:
         for: 15m
         labels:
           severity: warning
+          side: native
       - alert: NixlabHandoverStuck
         annotations:
           description: 'kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name
@@ -462,6 +465,7 @@ data:
         expr: kube_job_status_failed{job_name=~".+-handover-[0-9a-f]{8}"} > 0
         labels:
           severity: warning
+          side: kubernetes
       - alert: NixlabHandoverConflict
         annotations:
           description: 'Nothing was overwritten. Keep this side''s data: delete the other
@@ -472,6 +476,7 @@ data:
         expr: nixlab_handover_conflict == 1
         labels:
           severity: critical
+          side: native
       - alert: NixlabHandoverConflict
         annotations:
           description: 'kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} -c nixlab-handover
@@ -484,6 +489,7 @@ data:
         for: 5m
         labels:
           severity: critical
+          side: kubernetes
     - name: nixlab.leftovers
       rules:
       - alert: OrphanedVolume

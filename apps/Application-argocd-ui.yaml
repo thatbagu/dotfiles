@@ -20,9 +20,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    managedNamespaceMetadata:
-      labels:
-        app.kubernetes.io/managed-by: nixlab
     retry:
       backoff:
         duration: 15s

@@ -34,7 +34,7 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
-          image: docker.io/longhornio/longhorn-manager:v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0
+          image: docker.io/longhornio/longhorn-manager:v1.13.0
           imagePullPolicy: IfNotPresent
           name: longhorn-post-upgrade
       priorityClassName: longhorn-critical

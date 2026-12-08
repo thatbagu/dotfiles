@@ -58,7 +58,7 @@ spec:
               value: docker.io/longhornio/csi-snapshotter:v8.6.0
             - name: CSI_LIVENESS_PROBE_IMAGE
               value: docker.io/longhornio/livenessprobe:v2.20.0
-          image: docker.io/longhornio/longhorn-manager:v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0
+          image: docker.io/longhornio/longhorn-manager:v1.13.0
           imagePullPolicy: IfNotPresent
           name: longhorn-driver-deployer
       initContainers:
@@ -66,7 +66,7 @@ spec:
             - sh
             - -c
             - while [ $(curl -m 1 -s -o /dev/null -w "%{http_code}" http://longhorn-backend:9500/v1) != "200" ]; do echo waiting; sleep 2; done
-          image: docker.io/longhornio/longhorn-manager:v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0
+          image: docker.io/longhornio/longhorn-manager:v1.13.0
           name: wait-longhorn-manager
       priorityClassName: longhorn-critical
       securityContext:

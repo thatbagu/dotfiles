@@ -2,10 +2,10 @@ apiVersion: v1
 data:
   Caddyfile: |+
     {
-      admin off
+      admin unix//tmp/caddy-admin.sock
       auto_https off
-      # A restart (certificate renewal) waits at most this long for open
-      # requests (one long download), not forever, with every site down.
+      # A reload (certificate renewal) waits at most this long for open
+      # requests (one long download) on the old config, not forever.
       grace_period 10s
     }
 

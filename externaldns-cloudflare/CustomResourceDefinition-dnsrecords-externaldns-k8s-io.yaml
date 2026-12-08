@@ -5,6 +5,7 @@ metadata:
     api-approved.kubernetes.io: https://github.com/kubernetes-sigs/external-dns/pull/5372
     argocd.argoproj.io/compare-options: IgnoreExtraneous
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
   name: dnsrecords.externaldns.k8s.io
 spec:
   group: externaldns.k8s.io

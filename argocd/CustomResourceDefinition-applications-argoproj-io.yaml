@@ -4,6 +4,7 @@ metadata:
   annotations:
     argocd.argoproj.io/compare-options: IgnoreExtraneous
     argocd.argoproj.io/sync-options: ServerSideApply=true,Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
     helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/name: applications.argoproj.io

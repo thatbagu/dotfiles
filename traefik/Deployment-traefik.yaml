@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/instance: traefik-gateway-system
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: traefik
-    app.kubernetes.io/version: v3.7.0
+    app.kubernetes.io/version: v3.8.1
     helm.sh/chart: traefik-43.0.0
   name: traefik
   namespace: gateway-system
@@ -31,7 +31,7 @@ spec:
         app.kubernetes.io/instance: traefik-gateway-system
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        app.kubernetes.io/version: v3.7.0
+        app.kubernetes.io/version: v3.8.1
     spec:
       automountServiceAccountToken: true
       containers:
@@ -52,6 +52,7 @@ spec:
             - --providers.kubernetesingress.ingressendpoint.ip=192.168.1.193
             - --providers.kubernetesgateway
             - --providers.kubernetesgateway.statusaddress.ip=192.168.1.193
+            - --providers.kubernetesgateway.gatewayClass=traefik
             - --entryPoints.web.proxyProtocol.trustedIPs=10.42.0.0/16
             - --entryPoints.web.transport.lifeCycle.requestAcceptGraceTimeout=5s
             - --entryPoints.websecure.http.tls=true
@@ -71,7 +72,7 @@ spec:
               value: traefik
             - name: GOMEMLIMIT
               value: 460MiB
-          image: docker.io/library/traefik:v3.7.0@sha256:eb328e2c806c53aafbbace6c451fa54d268961261a85452fcf0fb752a30c17be
+          image: docker.io/library/traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

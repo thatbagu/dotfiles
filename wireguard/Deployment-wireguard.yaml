@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: fa8b93aeb8312ee426e7d811de211867cea01537bb17dfec6c02a6ea42020248
+        checksum/config: 594098f21069e9c42c3bcafe7cba70f460cd43d9b5cfae678693c072327855bc
         nixlab.dev/secrets-hash: 41871ab0620b7b76862bda9f3d89acd83c4bd7bfd0c780f09b1185e43f922f82
       labels:
         app: wireguard
@@ -68,8 +68,7 @@ spec:
             - sh
             - -c
             - |
-              run() {
-                awk -v certs=/certs 'function there(f, l) { if ((getline l < f) > 0) { close(f); return 1 } return 0 }
+              render() { awk -v certs=/certs 'function there(f, l) { if ((getline l < f) > 0) { close(f); return 1 } return 0 }
               function keep(b, s) {
                 while (match(b, "tls /certs/[^/]+/")) {
                   s = substr(b, RSTART + 11, RLENGTH - 12)
@@ -87,9 +86,8 @@ spec:
                 if (depth == 0) { if (keep(block)) printf "%s", block; block = "" }
               }
               END { printf "%s", block }
-              ' /etc/caddy/Caddyfile > /tmp/Caddyfile
-                caddy run --config /tmp/Caddyfile --adapter caddyfile & pid=$!
-              }
+              ' /etc/caddy/Caddyfile > /tmp/Caddyfile; }
+              run() { render; caddy run --config /tmp/Caddyfile --adapter caddyfile & pid=$!; }
               certs() { cat /certs/*/tls.crt | sha256sum; } 2>/dev/null
               trap 'kill -TERM $pid 2>/dev/null; wait $pid; exit 0' TERM INT
               seen=$(certs); run
@@ -98,8 +96,11 @@ spec:
                 kill -0 $pid 2>/dev/null || exit 1
                 now=$(certs)
                 [ "$now" = "$seen" ] && continue
-                echo "certificate renewed: restarting Caddy"
-                kill -TERM $pid; wait $pid; seen=$now; run
+                echo "certificate renewed: reloading Caddy"
+                seen=$now; render
+                caddy reload --config /tmp/Caddyfile --adapter caddyfile --address unix//tmp/caddy-admin.sock --force && continue
+                echo "reload failed: restarting Caddy"
+                kill -TERM $pid; wait $pid; run
               done
           image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
           name: caddy
@@ -213,7 +214,7 @@ spec:
           command:
             - /bin/sh
             - -c
-          image: docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           name: setup-config
           volumeMounts:
             - mountPath: /config-template

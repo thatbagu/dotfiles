@@ -3,7 +3,7 @@ kind: Application
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "0"
-    nixlab.dev/longhorn-render: e7ec23cdf9a4fd8d
+    nixlab.dev/longhorn-render: 121497c1b6ef8305
     nixlab.dev/longhorn-version: v1.13.0
   name: longhorn
   namespace: argocd
@@ -17,9 +17,6 @@ spec:
     repoURL: https://github.com/thatbagu/dotfiles.git
     targetRevision: k8s-rendered
   syncPolicy:
-    managedNamespaceMetadata:
-      labels:
-        app.kubernetes.io/managed-by: nixlab
     retry:
       backoff:
         duration: 15s

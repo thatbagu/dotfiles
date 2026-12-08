@@ -4,6 +4,7 @@ metadata:
   annotations:
     argocd.argoproj.io/compare-options: IgnoreExtraneous
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
     controller-gen.kubebuilder.io/version: v0.21.0
   name: apis.hub.traefik.io
 spec:
