@@ -30,8 +30,9 @@ inputs:
   # copilot.lua v2.0.2 (nixvim): GitHub's tarball of the tag no longer has
   # nixpkgs' hash (same commit, same Lua files), and nothing caches it
   # (hydraPlatforms = [ ]), so a fresh build (CI) failed. Drop this once
-  # nixpkgs carries the new hash.
-  nixpkgs.overlays = [
+  # nixpkgs carries the new hash. nixvim has a nixpkgs of its own; first, so
+  # the overlays after it (modules/home/nixvim) see the fixed plugin.
+  home-manager.users.${username}.programs.nixvim.nixpkgs.overlays = lib.mkBefore [
     (_: prev: {
       vimPlugins = prev.vimPlugins.extend (_: p: {
         copilot-lua = p.copilot-lua.overrideAttrs (o: {
