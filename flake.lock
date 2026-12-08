@@ -140,7 +140,9 @@
           "nixlab",
           "nixpkgs"
         ],
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": [
+          "nixlab"
+        ]
       },
       "locked": {
         "lastModified": 1795358991,
@@ -722,9 +724,6 @@
     },
     "nixlab": {
       "inputs": {
-        "colmena": [
-          "colmena"
-        ],
         "comin": "comin",
         "disko": [
           "disko"
@@ -743,16 +742,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796060193,
-        "narHash": "sha256-jN9IHMzBWZ3NWino3W84fVdB7ipqh4ChFy8PRfyGbcE=",
+        "lastModified": 1796707509,
+        "narHash": "sha256-mYmQBLRanWh6Ei+k2Oh4jgwPVfQI5/wo/pbp1E2qeog=",
         "owner": "thatbagu",
         "repo": "nixlab",
-        "rev": "e1aa92bd8423a79d77f96d87c528b0b75dd54204",
+        "rev": "c7b71a2dc9849bab70200600148315cfdbd66e1f",
         "type": "github"
       },
       "original": {
         "owner": "thatbagu",
-        "ref": "v0.34.0",
+        "ref": "v0.35.0",
         "repo": "nixlab",
         "type": "github"
       }
@@ -852,22 +851,6 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1770107345,
-        "narHash": "sha256-tbS0Ebx2PiA1FRW8mt8oejR0qMXmziJmPaU1d4kYY9g=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "4533d9293756b63904b7238acb84ac8fe4c8c2c4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixpkgs-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_7": {
-      "locked": {
         "lastModified": 1777954456,
         "narHash": "sha256-hGdgeU2Nk87RAuZyYjyDjFL6LK7dAZN5RE9+hrDTkDU=",
         "owner": "nixos",
@@ -882,7 +865,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_8": {
+    "nixpkgs_7": {
       "locked": {
         "lastModified": 1777268161,
         "narHash": "sha256-bxrdOn8SCOv8tN4JbTF/TXq7kjo9ag4M+C8yzzIRYbE=",
@@ -1052,7 +1035,7 @@
         "nixhelm": "nixhelm",
         "nixidy": "nixidy",
         "nixlab": "nixlab",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_6",
         "nixpkgs-wine": "nixpkgs-wine",
         "nixvim": "nixvim",
         "papertoy": "papertoy",
@@ -1123,7 +1106,7 @@
         "firefox-gnome-theme": "firefox-gnome-theme",
         "flake-parts": "flake-parts_2",
         "gnome-shell": "gnome-shell",
-        "nixpkgs": "nixpkgs_8",
+        "nixpkgs": "nixpkgs_7",
         "nur": "nur",
         "systems": "systems_7",
         "tinted-kitty": "tinted-kitty",
@@ -1312,24 +1295,6 @@
       "original": {
         "owner": "tinted-theming",
         "repo": "base16-zed",
-        "type": "github"
-      }
-    },
-    "treefmt-nix": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_6"
-      },
-      "locked": {
-        "lastModified": 1770228511,
-        "narHash": "sha256-wQ6NJSuFqAEmIg2VMnLdCnUc0b7vslUohqqGGD+Fyxk=",
-        "owner": "numtide",
-        "repo": "treefmt-nix",
-        "rev": "337a4fe074be1042a35086f15481d763b8ddc0e7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "treefmt-nix",
         "type": "github"
       }
     },

@@ -12,7 +12,6 @@
       hostname = "meowth";
       master = true;
       disk = "/dev/disk/by-id/ata-FORESEE_512GB_SSD_PEJ242Q029829";
-      espSize = "500M";
       encrypt = true;
       tags = [
         "homelab"
@@ -24,7 +23,6 @@
       hostname = "psyduck";
       master = false;
       disk = "/dev/disk/by-id/ata-FORESEE_512GB_SSD_PEJ242Q033811";
-      espSize = "500M";
       encrypt = true;
       tags = [
         "homelab"
@@ -36,7 +34,6 @@
       hostname = "bulbasaur";
       master = false;
       disk = "/dev/disk/by-id/ata-FORESEE_512GB_SSD_PEJ242Q047291";
-      espSize = "500M";
       encrypt = true;
       tags = [
         "homelab"
@@ -65,7 +62,12 @@
 
   # Nextcloud from the App Catalog (v0.34.0): VPN-only, with "Log in with
   # VPN" through single sign-on.
-  apps.nextcloud.enable = true;
+  apps.nextcloud = {
+    enable = true;
+    # On k3s as a NixOS image (systemd in the pod), as it ran before v0.35.0;
+    # the nodes build the image when they switch.
+    nixosImage = true;
+  };
   # The Signal and Telegram proxies: catalog apps since v0.33.0.
   apps.signal-proxy.enable = true;
   apps.telegram-proxy.enable = true;

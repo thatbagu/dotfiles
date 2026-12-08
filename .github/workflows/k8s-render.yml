@@ -1,5 +1,7 @@
 # Render the homelab Kubernetes manifests (nixidy env .#homelab) and commit
 # them to the `k8s-rendered` branch, which Argo CD syncs the cluster from.
+# (nixlab's template/.github/workflows/k8s-render.yml, adapted to this repo:
+# homelab/, the nixlab command at .#nixlab, the thatbagu0nixlab cache.)
 name: Render k8s manifests
 
 on:
@@ -19,26 +21,63 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  # Commits the rendered manifests to k8s-rendered, and generated Secrets to
+  # main (below).
   contents: write
+  issues: write # a failed render opens an issue (below)
 
 jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
 
       # Helm charts from the public binary cache, not from GitHub release
       # pages (which time out for hours at a time).
-      - uses: cachix/cachix-action@v16
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: thatbagu0nixlab
           skipPush: true
 
+      # Secrets whose values nobody has to type (passwords, keys, defaults)
+      # appear by themselves: a Secret file that doesn't exist yet gets them
+      # generated here and encrypted for the recipients in .sops.yaml (public
+      # keys: this job can't decrypt anything, and the values never leave the
+      # runner's memory or reach the log), committed to main before the
+      # render. Values from elsewhere (tokens, credentials) are listed in the
+      # run's summary: set them with nixlab secrets set. Adding to a file that
+      # exists needs the age key: the summary says to run nixlab secrets sync.
+      # The commit, by the workflow's token, starts no workflow ([skip ci] too).
+      - name: Generate missing Secrets
+        id: generate
+        run: |
+          set +x -o pipefail
+          nix run .#nixlab -- secrets sync --generated-only | tee "$RUNNER_TEMP/generate.log"
+          { echo "### Secrets"; echo; echo '```'; cat "$RUNNER_TEMP/generate.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          git add -A secrets/k8s
+          if git diff --cached --quiet; then exit 0; fi
+          names=$(git diff --cached --name-only --diff-filter=A | sed 's|^secrets/k8s/||; s|\.yaml$||' | paste -sd ' ' -)
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898273+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore(secrets): generate $names [skip ci]"
+          if git push -q origin HEAD:main; then exit 0; fi
+          git fetch -q --depth=1 origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            # A newer push: its own run (queued behind this one) generates
+            # them, so nothing here is rendered with values main never gets.
+            echo "::notice::main moved on: the run for the newer push generates these Secrets and renders."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::Couldn't push the generated Secrets to main. Is main protected? Let github-actions[bot] push to it, or run nixlab secrets sync and push."
+          exit 1
+
       # Helm charts download from GitHub release pages, which time out now
       # and then (504): retry only for that.
       - name: Build nixidy environment
+        if: steps.generate.outputs.skip != 'true'
         id: build
         run: |
           for attempt in 1 2 3; do
@@ -56,6 +95,7 @@ jobs:
 
       # Cache new chart downloads (only those), e.g. after a chart update.
       - name: Push chart downloads to the binary cache
+        if: always() && steps.generate.outputs.skip != 'true'
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
@@ -67,16 +107,21 @@ jobs:
           done
           [ ${#charts[@]} = 0 ] || cachix push thatbagu0nixlab "${charts[@]}"
 
-      - uses: actions/checkout@v4
-        with:
-          ref: k8s-rendered
-          path: rendered
-
       - name: Commit rendered manifests
-        working-directory: rendered
+        if: steps.generate.outputs.skip != 'true'
         env:
           OUT: ${{ steps.build.outputs.out-path }}
+          BRANCH: k8s-rendered
         run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898273+github-actions[bot]@users.noreply.github.com"
+          # main as rendered: with the generated Secrets' commit, if any.
+          src=$(git rev-parse --short HEAD)
+          # The checkout is shallow and of main only: fetch the branch (its
+          # last commit is enough to build on).
+          git fetch --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          git worktree add rendered "origin/$BRANCH"
+          cd rendered && git checkout -B "$BRANCH"
           find . -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md -exec rm -rf {} +
           cp -rL --no-preserve=mode "$OUT"/. .
           git add -A
@@ -84,7 +129,25 @@ jobs:
             echo "Rendered manifests unchanged."
             exit 0
           fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898273+github-actions[bot]@users.noreply.github.com" \
-              commit -m "render: main@${GITHUB_SHA::7}"
-          git push
+          git commit -m "render: main@$src"
+          git push origin "HEAD:$BRANCH"
+
+      # A failed render leaves the cluster on the previous manifests without a
+      # word: open an issue (one, labelled render-failure; later failures
+      # comment on it). Close it once renders work again.
+      - name: Report a failed render
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create render-failure --color B60205 --description "The Kubernetes manifests failed to render" --force
+          body="Rendering the Kubernetes manifests failed for main@${GITHUB_SHA::7}: $RUN_URL
+          The cluster stays on the last rendered manifests until a render succeeds. Close this issue once it's fixed."
+          issue=$(gh issue list --label render-failure --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "Rendering the Kubernetes manifests fails" --label render-failure --body "$body"
+          fi

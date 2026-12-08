@@ -64,13 +64,12 @@
     # Kubernetes render are built with nixlab.lib.mkNixlab (homelab/). Shares
     # this flake's pins so the nodes keep the same package versions.
     nixlab = {
-      url = "github:thatbagu/nixlab/v0.34.0";
+      url = "github:thatbagu/nixlab/v0.35.0";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         disko.follows = "disko";
         sops-nix.follows = "sops-nix";
         impermanence.follows = "impermanence";
-        colmena.follows = "colmena";
         nixidy.follows = "nixidy";
       };
     };
