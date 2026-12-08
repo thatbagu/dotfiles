@@ -11,9 +11,9 @@
           src = pkgs.fetchFromGitHub {
             owner = "linux-cultist";
             repo = "venv-selector.nvim";
-            rev = "main"; # Use main branch
+            rev = "cc4bb3975de8835291f9bb45889e96c6b2795fc4"; # main on 2026-05-20 (a branch name breaks the hash when it moves)
             sha256 =
-              "sha256-+0bpYcb+sHzcxHxBLzNzeSFqk+hfkPhfmp0yxjuhbg4="; # Updated hash for current main branch
+              "sha256-+GRJuvsO4nf+RczyDOojfUc+nfsM9JIENUv43fEZPYU=";
           };
           doCheck = false;
         })

@@ -1,0 +1,67 @@
+# Checks every pull request and push to main: the homelab's manifests render
+# and every homelab node builds, so a broken change (a mistyped setting, an
+# app missing `calls`) shows up here and never reaches the cluster.
+# (nixlab's template/.github/workflows/ci.yml, adapted to this repo: no
+# `nix flake check`, which would also evaluate the desktops and the Mac.)
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ["**.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: thatbagu0nixlab
+          skipPush: true
+      # Secrets whose values nobody has to type, generated here as the render
+      # workflow does after a merge, so turning a feature on passes: for this
+      # check only, never committed (the render workflow commits its own).
+      - name: Generate missing Secrets (for this check only)
+        run: |
+          set +x -o pipefail
+          nix run .#nixlab -- secrets sync --generated-only
+      - name: Render the manifests
+        run: nix build --no-link --print-build-logs .#nixidyEnvs.x86_64-linux.homelab.environmentPackage
+
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [meowth, psyduck, bulbasaur]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The runner's disk is small for a whole NixOS system: drop what the
+      # build doesn't need.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: thatbagu0nixlab
+          skipPush: true
+      # The node's Kubernetes side reads the cluster's Secrets too (as the
+      # render does): generate the missing ones for this check only.
+      - name: Generate missing Secrets (for this check only)
+        run: |
+          set +x -o pipefail
+          nix run .#nixlab -- secrets sync --generated-only
+      - name: Build ${{ matrix.node }}
+        run: nix build --no-link --print-build-logs ".#nixosConfigurations.${{ matrix.node }}.config.system.build.toplevel"

@@ -21,10 +21,28 @@ inputs:
       inherit inputs;
       claude-code = inputs.claude-code.packages.x86_64-linux.default;
     };
-    users.${username}.imports = [
-      (./. + "/${hostname}/user.nix")
-      inputs.nixvim.homeModules.nixvim
-    ];
+    users.${username} = {
+      imports = [
+        (./. + "/${hostname}/user.nix")
+        inputs.nixvim.homeModules.nixvim
+      ];
+      # copilot.lua v2.0.2 (nixvim): GitHub's tarball of the tag no longer has
+      # nixpkgs' hash (same commit, same Lua files), and nothing caches it
+      # (hydraPlatforms = [ ]), so a fresh build (CI) failed. Drop this once
+      # nixpkgs carries the new hash. nixvim has a nixpkgs of its own; first, so
+      # the overlays after it (modules/home/nixvim) see the fixed plugin.
+      programs.nixvim.nixpkgs.overlays = lib.mkBefore [
+        (_: prev: {
+          vimPlugins = prev.vimPlugins.extend (_: p: {
+            copilot-lua = p.copilot-lua.overrideAttrs (o: {
+              src = o.src.overrideAttrs {
+                outputHash = "sha256-/cYfC56DjPKEZagNg/3DP/yDs0bgTHFDPYEVd0JvVys=";
+              };
+            });
+          });
+        })
+      ];
+    };
   };
 
   # Let the N100s ramp up only under real load: with the default
