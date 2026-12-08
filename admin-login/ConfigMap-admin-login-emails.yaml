@@ -1,0 +1,8 @@
+apiVersion: v1
+data:
+  emails: |
+    egor@auth.egor.house
+kind: ConfigMap
+metadata:
+  name: admin-login-emails
+  namespace: admin-login

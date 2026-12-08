@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   labels:
     app.kubernetes.io/name: nextcloud
+    nixlab.dev/handover: take-over
+    nixlab.dev/kind: nixos-image
   name: nextcloud
   namespace: nextcloud
 spec:
@@ -15,9 +17,11 @@ spec:
   template:
     metadata:
       annotations:
-        nixlab.dev/secrets-hash: 713043732ab4a23a5a07add02ead91f7e90804f6c0d70926c9ce7fff9bac0ee5
+        nixlab.dev/secrets-hash: a8ccbfe18132640d55b44680d4c5410b1773089fad1661648023f1b8770a0322
       labels:
         app.kubernetes.io/name: nextcloud
+        nixlab.dev/handover: take-over
+        nixlab.dev/kind: nixos-image
     spec:
       affinity:
         nodeAffinity:
@@ -32,7 +36,18 @@ spec:
       automountServiceAccountToken: false
       containers:
         - env: []
-          image: docker.io/nixlab-catalog/nextcloud:7f747afee42342e2
+          image: docker.io/nixlab-catalog/nextcloud:987ac51ea8399ec2
+          imagePullPolicy: Never
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              httpHeaders:
+                - name: Host
+                  value: nextcloud.egor.house
+              path: /status.php
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
           name: nextcloud
           ports:
             - containerPort: 8380
@@ -43,12 +58,23 @@ spec:
               port: 8380
           resources:
             limits:
-              memory: 512Mi
+              memory: 2Gi
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 100m
+              memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
+          startupProbe:
+            failureThreshold: 60
+            httpGet:
+              httpHeaders:
+                - name: Host
+                  value: nextcloud.egor.house
+              path: /status.php
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          tty: true
           volumeMounts:
             - mountPath: /var/lib/nextcloud
               name: nextcloud-var-lib-nextcloud
@@ -56,12 +82,497 @@ spec:
               name: nextcloud-var-lib-nextcloud-dumps
             - mountPath: /var/lib/postgresql
               name: nextcloud-var-lib-postgresql
+            - mountPath: /run
+              name: run
+            - mountPath: /tmp
+              name: tmp
             - mountPath: /nixlab/sso
               name: sso
               readOnly: true
+            - mountPath: /nixlab/secrets/admin-account
+              name: secret-admin-account
+              readOnly: true
+      initContainers:
+        - command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              app=nextcloud side=kubernetes other=native role=takeover
+              base=s3:https://ac82cafee9c2ed14c3bd48416f96d262.r2.cloudflarestorage.com/homelab-backup/longhorn/volsync
+              marker="$base"/nextcloud-nextcloud.handover
+              old=s3:https://ac82cafee9c2ed14c3bd48416f96d262.r2.cloudflarestorage.com/homelab-backup/longhorn/volsync/nextcloud-nextcloud
+              keep=1 wait=1800 poll=15
+              hold_exit=0
+              settle=0 delete_wait=0
+              owner=systemd metrics='' status_dir=''
+              stampfile=.nixlab-retired
+              # Each state path here and its repository.
+              paths='/nixlab-handover/nextcloud-var-lib-nextcloud|nextcloud-nextcloud-var-lib-nextcloud
+              /nixlab-handover/nextcloud-var-lib-nextcloud-dumps|nextcloud-nextcloud-var-lib-nextcloud-dumps
+              /nixlab-handover/nextcloud-var-lib-postgresql|nextcloud-nextcloud-var-lib-postgresql
+              '
+              host=volsync
+
+              say() { printf 'nixlab handover %s %s (%s): %s\n' "$role" "$app" "$side" "$*" >&2; }
+              now() { date +%s; }
+
+              waiting=0 conflict=0 failed=0 reason=""
+              # report <state> [<detail>]: the status line and the metrics. While
+              # it waits, $reason says for what (the alert shows it).
+              report() {
+                if [ -n "$status_dir" ]; then
+                  mkdir -p "$status_dir"
+                  printf '%s %s %s %s\n' "$app" "$role" "$1" "${2:-}" > "$status_dir/$app.$role"
+                fi
+                if [ -n "$metrics" ]; then
+                  mkdir -p "$metrics"
+                  l="app=\"$app\",side=\"$side\",role=\"$role\""
+                  {
+                    if [ "$waiting" = 1 ]; then
+                      echo "nixlab_handover_waiting{$l,reason=\"$reason\"} 1"
+                    else
+                      echo "nixlab_handover_waiting{$l} 0"
+                    fi
+                    echo "nixlab_handover_conflict{$l} $conflict"
+                    echo "nixlab_handover_failed{$l} $failed"
+                    echo "nixlab_handover_last_run_timestamp_seconds{$l} $(now)"
+                  } > "$metrics/handover-$app-$role.prom.tmp"
+                  mv "$metrics/handover-$app-$role.prom.tmp" "$metrics/handover-$app-$role.prom"
+                fi
+              }
+
+              # A run that fails (not a conflict, exit 3, nor a hold, exit 4, nor
+              # one stopped by a signal: a shutdown, a pod deleted) says so:
+              # nixlab_handover_failed (natively, systemd tries again); a failed or
+              # held run leaves a .retry file for the unit's ExecStartPost
+              # (natively: start the app once a later run works).
+              on_exit() {
+                rc=$?
+                trap - EXIT
+                if [ "$rc" != 0 ] && [ "$rc" != 3 ] && [ "$rc" != 4 ] && [ "$rc" -lt 128 ]; then
+                  failed=1 waiting=0
+                  report failed "exit $rc" || true
+                  say "FAILED (exit $rc): tried again later"
+                fi
+                if [ "$rc" != 0 ] && [ -n "$status_dir" ]; then
+                  { mkdir -p "$status_dir" && touch "$status_dir/$app.$role.retry"; } 2>/dev/null || true
+                fi
+                exit "$rc"
+              }
+              trap on_exit EXIT
+
+              # entries <dir>: what's in it, but lost+found and data set aside.
+              entries() {
+                for f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+                  [ -e "$f" ] || [ -L "$f" ] || continue
+                  case ${f##*/} in lost+found | .nixlab-retired-*) continue ;; esac
+                  printf '%s\n' "$f"
+                done
+              }
+              is_empty() { [ ! -d "$1" ] || [ -z "$(entries "$1")" ]; }
+              # wipe <dir> [all]: its entries (all: its set-aside data too).
+              wipe() {
+                for f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+                  [ -e "$f" ] || [ -L "$f" ] || continue
+                  case ${f##*/} in lost+found) continue ;; .nixlab-retired-*) [ "${2:-}" = all ] || continue ;; esac
+                  rm -rf "$f"
+                done
+              }
+
+              # repo_exists <repo>: 0 it does, 1 it doesn't, 2 can't tell (S3 down,
+              # wrong keys).
+              repo_exists() {
+                rc=0
+                err=$(restic -r "$1" cat config 2>&1 >/dev/null </dev/null) || rc=$?
+                if [ "$rc" = 0 ]; then return 0; fi
+                case "$rc:$err" in 10:* | *"does not exist"* | *"Is there a repository"*) return 1 ;; esac
+                printf '%s\n' "$err" >&2
+                return 2
+              }
+              ensure_repo() {
+                rc=0
+                repo_exists "$1" || rc=$?
+                if [ "$rc" = 1 ]; then restic -r "$1" init </dev/null >/dev/null; rc=0; fi
+                [ "$rc" = 0 ]
+              }
+              # has_snapshots <repo>: 0 it has, 1 it hasn't (or doesn't exist), 2
+              # can't tell (S3 down: never "none" then, or an app would start
+              # empty while its data is there).
+              has_snapshots() {
+                hrc=0
+                repo_exists "$1" || hrc=$?
+                [ "$hrc" = 0 ] || return "$hrc"
+                out=$(restic -r "$1" snapshots --json </dev/null 2>/dev/null) || return 2
+                case $out in *'"id"'*) return 0 ;; esac
+                return 1
+              }
+
+              # read_marker: the latest marker in m_*; 0 there's one, 1 none, 2 it
+              # can't be read.
+              read_marker() {
+                m_side="" m_from="" m_id="" m_taken="" m_snaps=""
+                rc=0
+                repo_exists "$marker" || rc=$?
+                [ "$rc" = 0 ] || return "$rc"
+                if ! out=$(restic -r "$marker" dump latest /marker </dev/null 2>/dev/null); then
+                  src=0
+                  has_snapshots "$marker" || src=$?
+                  if [ "$src" = 1 ]; then return 1; fi
+                  return 2
+                fi
+                while IFS='=' read -r k v; do
+                  case $k in
+                    side) m_side=$v ;;
+                    from) m_from=$v ;;
+                    id) m_id=$v ;;
+                    taken) m_taken=$v ;;
+                    snap) m_snaps="$m_snaps$v
+              " ;;
+                  esac
+                done <<EOF
+              $out
+              EOF
+                [ -n "$m_side" ] || return 1
+              }
+              # write_marker <side> <from> <id> <taken> <snaps>
+              write_marker() {
+                ensure_repo "$marker" || return 1
+                {
+                  printf 'side=%s\nfrom=%s\nid=%s\ntaken=%s\ntime=%s\n' "$1" "$2" "$3" "$4" "$(now)"
+                  printf '%s\n' "$5" | while IFS= read -r s; do
+                    if [ -n "$s" ]; then printf 'snap=%s\n' "$s"; fi
+                  done
+                } | restic -r "$marker" backup --host "$host" --tag nixlab-handover --stdin --stdin-filename marker >/dev/null
+              }
+
+              # snapshot <dir> <repo>: its id. Its contents at the snapshot's root,
+              # as VolSync's (so either side, and nixlab-restore, restores it).
+              snapshot() {
+                ensure_repo "$base/$2" || return 1
+                out=$(cd "$1" && restic -r "$base/$2" backup --host "$host" --tag nixlab-handover --json . </dev/null) || return 1
+                id=""
+                while IFS= read -r line; do
+                  case $line in
+                    *'"snapshot_id"'*)
+                      rest=${line#*'"snapshot_id"'}
+                      rest=${rest#*'"'}
+                      id=${rest%%'"'*}
+                      ;;
+                  esac
+                done <<EOF
+              $out
+              EOF
+                [ -n "$id" ] || return 1
+                printf '%s\n' "$id"
+              }
+
+              # What the paths hold: live (data of their own), stamped (retired,
+              # $stamp_id), or neither (empty, or a restore that didn't finish).
+              classify() {
+                live=0 stamped=0 stamp_id=""
+                while IFS='|' read -r dir repo; do
+                  [ -n "$dir" ] || continue
+                  [ -d "$dir" ] || continue
+                  if [ -e "$dir/$stampfile" ]; then
+                    stamped=1
+                    stamp_id=$(cat "$dir/$stampfile")
+                  elif [ -e "$dir/.nixlab-restoring" ]; then
+                    :
+                  elif ! is_empty "$dir"; then
+                    live=1
+                  fi
+                done <<EOF
+              $paths
+              EOF
+              }
+
+              # dir_of <repo>: the path here whose repository it is.
+              dir_of() {
+                while IFS='|' read -r dir repo; do
+                  if [ -n "$dir" ] && [ "$repo" = "$1" ]; then
+                    printf '%s\n' "$dir"
+                    return 0
+                  fi
+                done <<EOF
+              $paths
+              EOF
+                return 1
+              }
+
+              own() {
+                case $owner in
+                  "") ;;
+                  systemd) chown 0:0 "$1" ;;
+                  *) chown -R "$owner" "$1" ;;
+                esac
+              }
+
+              # The marker's snapshots into the (empty or retired) paths here; the
+              # marker taken.
+              restore() {
+                say "restoring handover $m_id from $m_from"
+                while IFS='|' read -r dir repo; do
+                  [ -n "$dir" ] || continue
+                  mkdir -p "$dir"
+                  if [ -e "$dir/$stampfile" ]; then
+                    sid=$(cat "$dir/$stampfile")
+                    if [ "$keep" = 1 ]; then
+                      say "setting the old data in $dir aside, in .nixlab-retired-$sid/ (keepOldData)"
+                      mkdir -p "$dir/.nixlab-retired-$sid"
+                      entries "$dir" | while IFS= read -r f; do mv "$f" "$dir/.nixlab-retired-$sid/"; done
+                    else
+                      say "deleting the old data in $dir (keepOldData = false)"
+                      wipe "$dir"
+                    fi
+                  elif [ -e "$dir/.nixlab-restoring" ]; then
+                    # An earlier restore that didn't finish.
+                    wipe "$dir"
+                  fi
+                  : > "$dir/.nixlab-restoring"
+                done <<EOF
+              $paths
+              EOF
+                while IFS=: read -r repo id; do
+                  [ -n "$repo" ] || continue
+                  if ! dir=$(dir_of "$repo"); then
+                    say "the handover has $repo, which isn't one of this side's paths"
+                    return 1
+                  fi
+                  restic -r "$base/$repo" restore "$id" --target "$dir" </dev/null
+                  own "$dir"
+                done <<EOF
+              $m_snaps
+              EOF
+                while IFS='|' read -r dir repo; do
+                  if [ -n "$dir" ]; then rm -f "$dir/.nixlab-restoring"; fi
+                done <<EOF
+              $paths
+              EOF
+                write_marker "$side" "$m_from" "$m_id" 1 "$m_snaps"
+                report restored "$m_id"
+                say "restored handover $m_id"
+              }
+
+              # present: the marker says the data lives here (written once, so the
+              # other side, if the app goes there, knows to wait for it).
+              present() {
+                if ! write_marker "$side" "$side" "$(date -u +%Y%m%dT%H%M%SZ)-$side" 1 ""; then
+                  say "can't write the handover marker (it says where the data lives)"
+                fi
+              }
+
+              # look: what the takeover does now ($act), from the marker and the
+              # paths; for "wait", why ($why).
+              look() {
+                mrc=0
+                read_marker || mrc=$?
+                classify
+                act="" why=""
+                if [ "$mrc" = 0 ] && [ "$m_side" = "$side" ] && [ "$m_taken" != 1 ]; then
+                  if [ "$live" = 1 ]; then act=conflict; else act=restore; fi
+                # This side handed it over and it was never taken: keep it here.
+                elif [ "$mrc" = 0 ] && [ "$m_side" = "$other" ] && [ "$m_taken" != 1 ] && [ "$stamped" = 1 ] && [ "$stamp_id" = "$m_id" ]; then
+                  act=reclaim
+                elif [ "$live" = 1 ]; then
+                  if [ "$mrc" = 0 ] && [ "$m_side" = "$other" ]; then act=older; else act=here; fi
+                elif [ "$mrc" = 0 ] && [ "$m_side" = "$side" ]; then
+                  act=taken
+                # Empty here: is the app's data somewhere else?
+                elif [ "$mrc" = 0 ]; then
+                  act=wait why=retire-pending
+                elif [ "$mrc" = 2 ]; then
+                  act=wait why=marker-unreadable
+                else
+                  # No marker: its backups (or the old native layout's) mean its
+                  # data lives elsewhere.
+                  brc=1
+                  repos=$(printf '%s' "$paths" | while IFS='|' read -r dir repo; do
+                    if [ -n "$repo" ]; then printf '%s\n' "$base/$repo"; fi
+                  done)
+                  while IFS= read -r r; do
+                    [ -n "$r" ] || continue
+                    src=0
+                    has_snapshots "$r" || src=$?
+                    if [ "$src" = 0 ]; then brc=0; elif [ "$src" = 2 ] && [ "$brc" = 1 ]; then brc=2; fi
+                  done <<EOF
+              $repos
+              $old
+              EOF
+                  case $brc in
+                    0) act=wait why=backups-without-marker ;;
+                    2) act=wait why=backups-unreadable ;;
+                    *) act=new ;;
+                  esac
+                fi
+              }
+
+              explain() {
+                case $1 in
+                  retire-pending) echo "the marker says its data is on $other, which hasn't handed it over yet" ;;
+                  marker-unreadable) echo "the handover marker can't be read (S3 unreachable, or wrong keys?)" ;;
+                  backups-without-marker) echo "it has backups but no marker: its data is likely on $other" ;;
+                  backups-unreadable) echo "its backups can't be read (S3 unreachable, or wrong keys?)" ;;
+                  *) echo "$1" ;;
+                esac
+              }
+
+              takeover() {
+                start=$(now) held=0 delay=$poll said=""
+                while :; do
+                  look
+                  case $act in
+                    restore)
+                      waiting=0
+                      restore
+                      return 0
+                      ;;
+                    conflict)
+                      conflict=1 waiting=0
+                      report conflict "$m_id"
+                      say "CONFLICT: handover $m_id from $m_from is waiting for this side, but its paths already have data of their own: not restoring over it, and not starting. Keep this side's data: delete the other side's (or set fresh). Keep the other side's: empty these paths. (docs: Switching an app between Kubernetes and native)"
+                      exit 3
+                      ;;
+                    reclaim)
+                      while IFS='|' read -r dir repo; do
+                        if [ -n "$dir" ]; then rm -f "$dir/$stampfile"; fi
+                      done <<EOF
+              $paths
+              EOF
+                      write_marker "$side" "$side" "$m_id" 1 ""
+                      report reclaimed "$m_id"
+                      say "handover $m_id to $other was never taken: keeping the data here"
+                      return 0
+                      ;;
+                    older)
+                      conflict=1 waiting=0
+                      report conflict "$m_id"
+                      say "CONFLICT: its data was handed over to $other ($m_id), but this side has data of its own, older than that: not starting on it. Keep the newer data: empty these paths (the other side hands it over). Keep these: delete the marker repository $marker. (docs: Switching an app between Kubernetes and native)"
+                      exit 3
+                      ;;
+                    here)
+                      if [ "$mrc" = 2 ]; then say "can't read the handover marker: starting with the data here"; fi
+                      if [ "$mrc" = 1 ]; then present; fi
+                      report ok
+                      return 0
+                      ;;
+                    taken)
+                      report ok "taken $m_id"
+                      return 0
+                      ;;
+                    new)
+                      waiting=0
+                      present
+                      report ok new
+                      return 0
+                      ;;
+                  esac
+                  # Wait: never start empty while the data may be elsewhere.
+                  waiting=1 reason=$why
+                  if [ "$why" != "$said" ]; then
+                    if [ "$held" = 1 ]; then report held "$why"; else report waiting "$why"; fi
+                    say "no data here, and not starting empty: $(explain "$why"). Waiting for it."
+                    said=$why
+                  fi
+                  if [ "$held" = 0 ] && [ $(($(now) - start)) -ge "$wait" ]; then
+                    held=1
+                    report held "$why"
+                    say "HELD after $wait seconds: $(explain "$why"). Not starting the app EMPTY: it starts once its data comes (or with data you restore into these paths, or with apps.<name>.fresh = true). docs: Switching an app between Kubernetes and native"
+                    if [ "$hold_exit" = 1 ]; then exit 4; fi
+                  fi
+                  sleep "$delay"
+                  if [ "$held" = 1 ] && [ "$delay" -lt 300 ]; then
+                    delay=$((delay * 2))
+                    if [ "$delay" -gt 300 ]; then delay=300; fi
+                  fi
+                done
+              }
+
+              # keepOldData = false: the retired data goes once the other side has
+              # taken it.
+              drop_taken() {
+                deadline=$(($(now) + delete_wait))
+                while :; do
+                  mrc=0
+                  read_marker || mrc=$?
+                  if [ "$mrc" = 0 ] && [ "$m_id" = "$stamp_id" ] && [ "$m_side" = "$other" ] && [ "$m_taken" = 1 ]; then
+                    while IFS='|' read -r dir repo; do
+                      if [ -n "$dir" ] && [ -e "$dir/$stampfile" ]; then wipe "$dir" all; rm -f "$dir/$stampfile"; fi
+                    done <<EOF
+              $paths
+              EOF
+                    say "deleted the data handed over in $stamp_id (keepOldData = false)"
+                    return 0
+                  fi
+                  [ "$(now)" -lt "$deadline" ] || return 0
+                  sleep "$poll"
+                done
+              }
+
+              retire() {
+                if [ "$settle" -gt 0 ]; then sleep "$settle"; fi
+                classify
+                if [ "$live" = 0 ]; then
+                  if [ "$stamped" = 1 ] && [ "$keep" = 0 ]; then drop_taken; fi
+                  report ok "${stamp_id:-nothing here}"
+                  return 0
+                fi
+                id="$(date -u +%Y%m%dT%H%M%SZ)-$side"
+                snaps=""
+                while IFS='|' read -r dir repo; do
+                  [ -n "$dir" ] || continue
+                  if ! is_empty "$dir"; then
+                    sid=$(snapshot "$dir" "$repo")
+                    snaps="$snaps$repo:$sid
+              "
+                  fi
+                done <<EOF
+              $paths
+              EOF
+                write_marker "$other" "$side" "$id" 0 "$snaps"
+                while IFS='|' read -r dir repo; do
+                  if [ -n "$dir" ] && [ -d "$dir" ]; then printf '%s\n' "$id" > "$dir/$stampfile"; fi
+                done <<EOF
+              $paths
+              EOF
+                stamp_id=$id
+                report retired "$id"
+                say "handed over to $other: $id"
+                if [ "$keep" = 0 ]; then drop_taken; fi
+              }
+
+              "$role"
+          env:
+            - name: RESTIC_CACHE_DIR
+              value: /tmp/restic-cache
+          envFrom:
+            - secretRef:
+                name: nixlab-handover
+          image: quay.io/backube/volsync:0.17.0@sha256:bbc884d4fa108534260025bf1255a1010ebb6bb8dac9ba4f4a77f437ca7f8fbd
+          name: nixlab-handover
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 10m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsGroup: 0
+            runAsNonRoot: false
+            runAsUser: 0
+          volumeMounts:
+            - mountPath: /nixlab-handover/nextcloud-var-lib-nextcloud
+              name: nextcloud-var-lib-nextcloud
+            - mountPath: /nixlab-handover/nextcloud-var-lib-nextcloud-dumps
+              name: nextcloud-var-lib-nextcloud-dumps
+            - mountPath: /nixlab-handover/nextcloud-var-lib-postgresql
+              name: nextcloud-var-lib-postgresql
+      runtimeClassName: nixlab-systemd
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
       volumes:
         - name: nextcloud-var-lib-nextcloud
           persistentVolumeClaim:
@@ -72,6 +583,15 @@ spec:
         - name: nextcloud-var-lib-postgresql
           persistentVolumeClaim:
             claimName: nextcloud-var-lib-postgresql
+        - emptyDir:
+            medium: Memory
+          name: run
+        - emptyDir: {}
+          name: tmp
         - name: sso
           secret:
             secretName: sso-nextcloud
+        - name: secret-admin-account
+          secret:
+            defaultMode: 256
+            secretName: nextcloud-admin-account

@@ -8,19 +8,21 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
+      activeDeadlineSeconds: 240
       template:
         spec:
           containers:
             - args:
                 - |
                   CF_TOKEN=$(cat /secrets/api-token)
+                  COMMENT='managed by nixlab: egor.house (cluster)'
 
-                  CURRENT_IP=$(curl -sf https://api.ipify.org)
+                  CURRENT_IP=$(curl -sf --connect-timeout 10 --max-time 30 --retry 2 https://api.ipify.org)
 
                   echo "Public IP: $CURRENT_IP"
 
                   get_zone_id() {
-                    ZONE_ID=$(curl -sf \
+                    ZONE_ID=$(curl -sf --connect-timeout 10 --max-time 30 --retry 2 \
                       "https://api.cloudflare.com/client/v4/zones?name=$1" \
                       -H "Authorization: Bearer $CF_TOKEN" | jq -r '.result[0].id')
                     if [ -z "$ZONE_ID" ] || [ "$ZONE_ID" = "null" ]; then
@@ -38,7 +40,7 @@ spec:
                     IP="${4:-$CURRENT_IP}"
 
                     # A failed lookup isn't "no record": creating one would duplicate it.
-                    RECORD=$(curl -sf \
+                    RECORD=$(curl -sf --connect-timeout 10 --max-time 30 --retry 2 \
                       "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?type=A&name=$DOMAIN" \
                       -H "Authorization: Bearer $CF_TOKEN") \
                       && echo "$RECORD" | jq -e '.success' > /dev/null \
@@ -46,30 +48,64 @@ spec:
 
                     CF_IP=$(echo "$RECORD" | jq -r '.result[0].content')
                     CF_PROXIED=$(echo "$RECORD" | jq -r '.result[0].proxied')
+                    CF_COMMENT=$(echo "$RECORD" | jq -r '.result[0].comment // ""')
                     RECORD_ID=$(echo "$RECORD" | jq -r '.result[0].id')
 
-                    if [ "$IP" = "$CF_IP" ] && [ "$PROXIED" = "$CF_PROXIED" ]; then
+                    # (A record of this name without the marker, e.g. from before it,
+                    # gets it: it's nixlab's to keep.)
+                    if [ "$IP" = "$CF_IP" ] && [ "$PROXIED" = "$CF_PROXIED" ] && [ "$COMMENT" = "$CF_COMMENT" ]; then
                       echo "Unchanged: $DOMAIN at $IP (proxied: $PROXIED)"
                       return 0
                     fi
 
                     if [ "$RECORD_ID" = "null" ] || [ -z "$RECORD_ID" ]; then
-                      curl -sf -X POST \
+                      curl -sf --connect-timeout 10 --max-time 30 -X POST \
                         "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records" \
                         -H "Authorization: Bearer $CF_TOKEN" \
                         -H "Content-Type: application/json" \
-                        -d "{\"type\":\"A\",\"name\":\"$DOMAIN\",\"content\":\"$IP\",\"ttl\":60,\"proxied\":$PROXIED}" \
+                        -d "{\"type\":\"A\",\"name\":\"$DOMAIN\",\"content\":\"$IP\",\"ttl\":60,\"proxied\":$PROXIED,\"comment\":\"$COMMENT\"}" \
                         | jq -e '.success' > /dev/null || { echo "ERROR: Failed to create A record for $DOMAIN" >&2; return 1; }
                     else
-                      curl -sf -X PATCH \
+                      curl -sf --connect-timeout 10 --max-time 30 --retry 2 -X PATCH \
                         "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/$RECORD_ID" \
                         -H "Authorization: Bearer $CF_TOKEN" \
                         -H "Content-Type: application/json" \
-                        -d "{\"content\":\"$IP\",\"proxied\":$PROXIED,\"ttl\":60}" \
+                        -d "{\"content\":\"$IP\",\"proxied\":$PROXIED,\"ttl\":60,\"comment\":\"$COMMENT\"}" \
                         | jq -e '.success' > /dev/null || { echo "ERROR: Failed to update A record for $DOMAIN" >&2; return 1; }
                     fi
 
                     echo "Updated $DOMAIN to $IP"
+                  }
+
+                  # The zone's A records with this lab's marker that aren't in the set
+                  # (given as a JSON list of names) are deleted. Every page is read
+                  # first; a failed read deletes nothing.
+                  remove_stale() {
+                    ZONE_ID="$1"
+                    KEEP="$2"
+                    PAGE=1
+                    STALE=""
+                    while :; do
+                      LIST=$(curl -sf --connect-timeout 10 --max-time 30 --retry 2 \
+                        "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?type=A&per_page=100&page=$PAGE" \
+                        -H "Authorization: Bearer $CF_TOKEN") \
+                        && echo "$LIST" | jq -e '.success' > /dev/null \
+                        || { echo "ERROR: Could not list the A records to remove stale ones (none removed)" >&2; return 1; }
+                      STALE="$STALE $(echo "$LIST" | jq -r --arg c "$COMMENT" --argjson keep "$KEEP" \
+                        '.result[] | select(.type == "A" and .comment == $c) | select(.name as $n | any($keep[]; . == $n) | not) | "\(.id)=\(.name)"')"
+                      [ "$PAGE" -lt "$(echo "$LIST" | jq -r '.result_info.total_pages // 1')" ] || break
+                      PAGE=$((PAGE + 1))
+                    done
+                    RC=0
+                    for S in $STALE; do
+                      curl -sf --connect-timeout 10 --max-time 30 --retry 2 -X DELETE \
+                        "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/${S%%=*}" \
+                        -H "Authorization: Bearer $CF_TOKEN" \
+                        | jq -e '.success' > /dev/null \
+                        && echo "Removed ${S#*=}: nixlab no longer keeps it" \
+                        || { echo "ERROR: Failed to remove the stale record ${S#*=}" >&2; RC=1; }
+                    done
+                    return $RC
                   }
 
                   # Every record is tried; the run fails if any of them did.
@@ -81,6 +117,8 @@ spec:
                   update_record "$ZONE_ID_0" "telegram.egor.house" false || FAILED=1
                   update_record "$ZONE_ID_1" "mlship.dev" true || FAILED=1
                   update_record "$ZONE_ID_1" "ssh.mlship.dev" false || FAILED=1
+                  remove_stale "$ZONE_ID_0" '["vpn.egor.house","signal.egor.house","telegram.egor.house"]' || FAILED=1
+                  remove_stale "$ZONE_ID_1" '["mlship.dev","ssh.mlship.dev"]' || FAILED=1
                   exit $FAILED
               command:
                 - /bin/sh
@@ -96,5 +134,6 @@ spec:
             - name: cf-token
               secret:
                 secretName: cloudflare-api-token
+      ttlSecondsAfterFinished: 259200
   schedule: '*/5 * * * *'
   successfulJobsHistoryLimit: 1

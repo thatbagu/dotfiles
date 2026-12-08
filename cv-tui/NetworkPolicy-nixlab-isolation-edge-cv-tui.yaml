@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  annotations:
+    nixlab.dev/allows: 'the edge proxy (gateway-system), to cv-tui on 2222: edge.tcp 2001, 22 forwards to it'
+  name: nixlab-isolation-edge-cv-tui
+  namespace: cv
+spec:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+      ports:
+        - port: 2222
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      app: cv-tui
+  policyTypes:
+    - Ingress

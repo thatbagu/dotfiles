@@ -8,6 +8,7 @@ data:
     replica-auto-balance: "best-effort"
     priority-class: "longhorn-critical"
     node-down-pod-deletion-policy: "delete-both-statefulset-and-deployment-pod"
+    node-drain-policy: "block-if-contains-last-replica"
     disable-revision-counter: "{\"v1\":\"true\"}"
 kind: ConfigMap
 metadata:

@@ -13,8 +13,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d13aca7085e325e63448264bff9adf150c59171bc22723b890fa00897286ad75
-        nixlab.dev/secrets-hash: 0d5953fbabeb019e09c7b8b0a1569bdafa7de4caaabdd096d4ab8b70981c7307
+        checksum/config: fa8b93aeb8312ee426e7d811de211867cea01537bb17dfec6c02a6ea42020248
+        nixlab.dev/secrets-hash: 41871ab0620b7b76862bda9f3d89acd83c4bd7bfd0c780f09b1185e43f922f82
       labels:
         app: wireguard
     spec:
@@ -127,6 +127,11 @@ spec:
             - serve
             - /etc/dex/dex.yaml
           env:
+            - name: SSO_ADMIN_LOGIN_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: client-secret
+                  name: dex-client-admin-login
             - name: SSO_NEXTCLOUD_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:

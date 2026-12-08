@@ -128,6 +128,73 @@ data:
         for: 1h
         labels:
           severity: critical
+      - alert: BackupRepositoryCheckFailed
+        annotations:
+          description: 'Its backups may not restore. On {{ $labels.instance }}: journalctl
+            -u nixlab-backup-maintenance (docs/backups.md, "Knowing backups work").'
+          summary: restic check found a problem in the backup repository {{ $labels.repository
+            }}
+        expr: nixlab_backup_repository_check_success == 0
+        labels:
+          severity: critical
+      - alert: BackupPruneFailed
+        annotations:
+          description: 'backups.appendOnly prunes from the master, with the prune key:
+            is it set and allowed to delete? journalctl -u nixlab-backup-maintenance on
+            {{ $labels.instance }}.'
+          summary: Old backups of {{ $labels.repository }} couldn't be pruned
+        expr: nixlab_backup_repository_prune_success == 0
+        labels:
+          severity: warning
+      - alert: BackupSnapshotsDropped
+        annotations:
+          description: 'Retention doesn''t do that: check who can delete from the bucket,
+            and restore lost versions from Object Lock (docs/backups.md).'
+          summary: The backup repository {{ $labels.repository }} lost over half its snapshots
+            ({{ $value }} left)
+        expr: |
+          nixlab_backup_repository_snapshots
+            < 0.5 * max_over_time(nixlab_backup_repository_snapshots[3d])
+        labels:
+          severity: critical
+      - alert: BackupOffsiteShrunk
+        annotations:
+          description: 'Retention doesn''t do that: check who can delete from the bucket,
+            and restore lost versions from Object Lock (docs/backups.md).'
+          summary: The off-site backup copy lost over half its objects ({{ $value }} left)
+        expr: |
+          nixlab_backup_offsite_objects
+            < 0.5 * max_over_time(nixlab_backup_offsite_objects[3d])
+        labels:
+          severity: critical
+      - alert: BackupMaintenanceFailed
+        annotations:
+          summary: The backup maintenance on {{ $labels.instance }} failed (journalctl
+            -u nixlab-backup-maintenance)
+        expr: nixlab_backup_maintenance_success == 0
+        labels:
+          severity: warning
+      - alert: BackupMaintenanceNotRecent
+        annotations:
+          summary: The backup maintenance on {{ $labels.instance }} hasn't run for {{
+            $value | humanizeDuration }} (systemctl list-timers nixlab-backup-maintenance)
+        expr: time() - nixlab_backup_maintenance_last_run_timestamp_seconds > 2 * 86400
+          + 3600
+        labels:
+          severity: warning
+      - alert: EtcdSnapshotOffsiteNotRecent
+        annotations:
+          description: 'The newest snapshot of the control plane in S3 is over 26 hours
+            old, there''s none, or the bucket can''t be listed. Check: journalctl -u k3s
+            | grep -i s3; sudo k3s etcd-snapshot ls.'
+          summary: No recent etcd snapshot off-site ({{ $labels.instance }})
+        expr: |
+          time() - nixlab_etcd_snapshot_offsite_last_timestamp_seconds > 26 * 3600
+            or nixlab_etcd_snapshot_offsite_count == 0
+            or nixlab_etcd_snapshot_offsite_list_success == 0
+        for: 2h
+        labels:
+          severity: critical
     - name: nixlab.storage
       rules:
       - alert: LonghornVolumeDegraded
@@ -154,6 +221,61 @@ data:
             }} full
         expr: longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes > 0.85
         for: 30m
+        labels:
+          severity: warning
+      - alert: VolumeStorageClassChanged
+        annotations:
+          description: 'Kubernetes can''t change a volume''s storage class (longhorn.enable
+            changed?), so the GitOps controller retries forever. {{ if eq $labels.backed_up
+            "true" }}Move it: nixlab restore --storage-class {{ $labels.want }} {{ $labels.pvc_namespace
+            }}/{{ $labels.pvc }} (it backs it up with its apps stopped, recreates it on
+            {{ $labels.want }} and restores it).{{ else }}It has no per-app backups to
+            move it with: turn them on for it (backups.apps), wait for its first backup,
+            then: nixlab restore --storage-class {{ $labels.want }} {{ $labels.pvc_namespace
+            }}/{{ $labels.pvc }}. If its data doesn''t matter, delete it instead, to be
+            created anew.{{ end }} See docs/backups.md, "Changing a volume''s storage
+            class".'
+          summary: 'Volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is on {{ $labels.have
+            }}, the render says {{ $labels.want }}: its app can''t sync'
+        expr: max by (pvc_namespace, pvc, have, want, backed_up) (nixlab_volume_storage_class_changed)
+          == 1
+        for: 15m
+        labels:
+          severity: warning
+      - alert: LonghornUpdateHeld
+        annotations:
+          description: '{{ if eq $labels.reason "minor-skip" }}The render is more than
+            one minor version ahead of the running Longhorn, which upgrades one minor
+            version at a time: bump the Longhorn chart one minor version at a time (pins/charts/longhorn,
+            or hold it in your chartsDir).{{ else if eq $labels.reason "major" }}The render
+            changes Longhorn''s major version: read Longhorn''s upgrade notes, then sync
+            it by hand.{{ else if eq $labels.reason "downgrade" }}The render has an older
+            Longhorn than the one running, and Longhorn can''t be downgraded: put the
+            chart back to the running version or newer.{{ else if eq $labels.reason "volumes-degraded"
+            }}Not every volume is healthy: Longhorn updates wait for them (LonghornVolumeDegraded,
+            the Longhorn UI).{{ else if eq $labels.reason "rebuilding" }}Replicas are
+            rebuilding: Longhorn updates wait for them to finish.{{ else if eq $labels.reason
+            "engine-upgrade" }}An engine upgrade is running: Longhorn updates wait for
+            it to finish.{{ else }}cat /var/lib/nixlab-longhorn-update/status on the master
+            says why.{{ end }} It applies by itself once that''s resolved (journalctl
+            -u nixlab-longhorn-update).'
+          summary: A Longhorn update has waited for a day on {{ $labels.instance }} ({{
+            $labels.reason }})
+        expr: |
+          nixlab_longhorn_update{state="held"} == 1
+            and ignoring(state, reason)
+          time() - nixlab_longhorn_update_since_timestamp_seconds > 86400
+        labels:
+          severity: warning
+      - alert: LonghornUpdateFailed
+        annotations:
+          description: It isn't tried again for the same render. Look at the Longhorn
+            app (kubectl -n argocd get application longhorn, or flux get kustomization
+            longhorn) and journalctl -u nixlab-longhorn-update; once fixed, sync it by
+            hand, or push a new render.
+          summary: Applying a Longhorn update failed on {{ $labels.instance }} ({{ $labels.reason
+            }})
+        expr: nixlab_longhorn_update{state="failed"} == 1
         labels:
           severity: warning
     - name: nixlab.certificates
@@ -204,6 +326,26 @@ data:
         for: 1h
         labels:
           severity: warning
+      - alert: ArgoAppSyncFailed
+        annotations:
+          description: 'Its last sync failed after its retries, or ran too long and was
+            stopped. Why: kubectl -n argocd get application {{ $labels.name }} -o jsonpath=''{.status.operationState.message}''.
+            Fix it and push (a new commit syncs again), or sync it by hand (docs/troubleshooting.md).'
+          summary: Argo CD gave up syncing app {{ $labels.name }} ({{ $labels.phase }})
+        expr: nixlab_argocd_app_operation{phase=~"Failed|Error"} == 1
+        for: 5m
+        labels:
+          severity: warning
+      - alert: ArgoAppSyncRunningTooLong
+        annotations:
+          description: 'Later commits wait for it. Argo CD stops it after 2 hours (then
+            ArgoAppSyncFailed). What it waits for: kubectl -n argocd get application {{
+            $labels.name }} -o jsonpath=''{.status.operationState.message}'' (docs/troubleshooting.md).'
+          summary: Argo CD has been syncing app {{ $labels.name }} for 30 minutes
+        expr: nixlab_argocd_app_operation{phase="Running"} == 1
+        for: 30m
+        labels:
+          severity: warning
     - name: nixlab.upgrades
       rules:
       - alert: NixlabUpgradeFailed
@@ -220,6 +362,46 @@ data:
           3 * 86400
         labels:
           severity: warning
+      - alert: NixlabUpgradeHeld
+        annotations:
+          description: 'Later nodes don''t upgrade until it succeeds. Fix the failing
+            node (NixlabUpgradeFailed, journalctl -u nixos-upgrade), or upgrade anyway:
+            nixlab upgrade --force.'
+          summary: 'The nightly upgrade is held on {{ $labels.instance }}: a node before
+            it failed its upgrade'
+        expr: nixlab_upgrade_held == 1
+        labels:
+          severity: warning
+      - alert: NixlabUpgradeSkipped
+        annotations:
+          description: It waited too long for the nodes before it (not Ready, still upgrading),
+            or its pods couldn't leave before a reboot. journalctl -u nixos-upgrade says
+            which.
+          summary: '{{ $labels.instance }} has skipped its nightly upgrade {{ $value }}
+            times in a row'
+        expr: nixlab_upgrade_skipped_runs >= 3
+        labels:
+          severity: warning
+      - alert: NixlabImageSwitchFailing
+        annotations:
+          description: A pod on it waits for that image, which the node builds when it
+            switches to main, and its switch fails (journalctl -u nixos-upgrade -u nixlab-image-upgrade).
+            It tries again every hour; fix main (or the node) and it picks it up, or run
+            nix run .#upgrade.
+          summary: '{{ $labels.instance }} failed {{ $value }} times in a row to switch
+            for the catalog image {{ $labels.image }}'
+        expr: nixlab_image_upgrade_failures >= 3
+        labels:
+          severity: warning
+      - alert: NixlabCatalogImageMissing
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }}: its catalog image isn''t
+            on its node yet: run nix run .#upgrade (or wait for the nightly upgrade)'
+        expr: max_over_time(kube_pod_container_status_waiting_reason{reason="ErrImageNeverPull"}[5m])
+          >= 1
+        for: 15m
+        labels:
+          severity: warning
     - name: nixlab.native-apps
       rules:
       - alert: NixlabNativeAppDown
@@ -230,6 +412,122 @@ data:
         for: 5m
         labels:
           severity: critical
+    - name: nixlab.handover
+      rules:
+      - alert: NixlabHandoverWaiting
+        annotations:
+          description: 'retire-pending: the other side hasn''t handed it over (its retire
+            Job: kubectl -n <namespace> get jobs -l nixlab.dev/handover=retire). marker-unreadable
+            or backups-unreadable: S3 can''t be read (reachable? the keys?). backups-without-marker:
+            it has backups but nobody says where its data is: restore them (nixlab-restore),
+            or start it empty with apps.{{ $labels.app }}.fresh = true. journalctl -u
+            nixlab-handover-{{ $labels.app }} says more. docs: Switching an app between
+            Kubernetes and native.'
+          summary: '{{ $labels.app }} on {{ $labels.instance }} has waited 30 minutes
+            for its data, and doesn''t start ({{ $labels.reason }})'
+        expr: nixlab_handover_waiting == 1
+        for: 30m
+        labels:
+          severity: warning
+      - alert: NixlabHandoverWaiting
+        annotations:
+          description: 'Why: kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }}
+            -c nixlab-handover (its native node''s retire step not done: systemctl status
+            nixlab-handover-retire-<app> there; S3 unreadable; backups but no marker).
+            docs: Switching an app between Kubernetes and native.'
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} has waited 30 minutes for
+            its data, and doesn''t start'
+        expr: kube_pod_init_container_status_running{container="nixlab-handover"} == 1
+        for: 30m
+        labels:
+          severity: warning
+      - alert: NixlabHandoverStuck
+        annotations:
+          description: 'It''s tried again, less and less often, but fails: journalctl
+            -u nixlab-handover-{{ $labels.app }} (the takeover: the app doesn''t start
+            meanwhile) or -u nixlab-handover-retire-{{ $labels.app }} (the retire step).
+            docs: Switching an app between Kubernetes and native.'
+          summary: The handover {{ $labels.role }} of {{ $labels.app }} on {{ $labels.instance
+            }} keeps failing
+        expr: nixlab_handover_failed == 1
+        for: 15m
+        labels:
+          severity: warning
+      - alert: NixlabHandoverStuck
+        annotations:
+          description: 'kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name
+            }}. docs: Switching an app between Kubernetes and native.'
+          summary: 'The retire Job {{ $labels.namespace }}/{{ $labels.job_name }} failed:
+            the app''s data isn''t handed over to its node'
+        expr: kube_job_status_failed{job_name=~".+-handover-[0-9a-f]{8}"} > 0
+        labels:
+          severity: warning
+      - alert: NixlabHandoverConflict
+        annotations:
+          description: 'Nothing was overwritten. Keep this side''s data: delete the other
+            side''s (or set apps.<name>.fresh); keep the other side''s: empty its state
+            here. docs: Switching an app between Kubernetes and native.'
+          summary: '{{ $labels.app }} doesn''t start on {{ $labels.instance }}: data handed
+            over from Kubernetes, but it has data of its own'
+        expr: nixlab_handover_conflict == 1
+        labels:
+          severity: critical
+      - alert: NixlabHandoverConflict
+        annotations:
+          description: 'kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} -c nixlab-handover
+            says which. Nothing was overwritten. docs: Switching an app between Kubernetes
+            and native.'
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} doesn''t start: its takeover
+            fails (a conflict, or the restore)'
+        expr: kube_pod_init_container_status_waiting_reason{container="nixlab-handover",reason="CrashLoopBackOff"}
+          == 1
+        for: 5m
+        labels:
+          severity: critical
+    - name: nixlab.leftovers
+      rules:
+      - alert: OrphanedVolume
+        annotations:
+          description: 'Its data stays, taking space, until you delete it: kubectl -n
+            {{ $labels.namespace }} delete pvc {{ $labels.persistentvolumeclaim }}. To
+            keep it: kubectl -n {{ $labels.namespace }} annotate pvc {{ $labels.persistentvolumeclaim
+            }} nixlab.dev/keep=true. With per-app backups, cleanup.volumes.delete deletes
+            such volumes after a final backup (docs/troubleshooting.md, "After removing
+            an app").'
+          summary: The volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim
+            }} ({{ $labels.size }}) is left from {{ $labels.app }}, which is gone
+        expr: time() - nixlab_orphaned_volume_since_seconds > 86400
+        labels:
+          severity: warning
+      - alert: OrphanedVolumeFinalBackupFailed
+        annotations:
+          description: 'The volume stays until one succeeds (the master tries again every
+            hour). On {{ $labels.instance }}: journalctl -u nixlab-leftovers; kubectl
+            -n {{ $labels.namespace }} get events (docs/troubleshooting.md, "After removing
+            an app").'
+          summary: The final backup of {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim
+            }}, a removed app's volume, failed
+        expr: nixlab_orphaned_volume_final_backup_failed == 1
+        labels:
+          severity: warning
+      - alert: RemovedAppBackups
+        annotations:
+          description: No app of your lab has its namespace, and its newest backup is
+            old. Delete them if you don't need them (docs/troubleshooting.md, "After removing
+            an app"), or turn on cleanup.backups.delete.
+          summary: The per-app backups {{ $labels.repository }} are of an app that's gone
+        expr: nixlab_removed_app_repository_seconds
+        labels:
+          severity: info
+      - alert: RemovedAppLonghornBackups
+        annotations:
+          description: 'Its volume no longer exists and its newest backup is old. Delete
+            them if you don''t need them: nixlab longhorn-prune-backups on a master (docs/troubleshooting.md,
+            "After removing an app"), or turn on cleanup.backups.delete.'
+          summary: Longhorn's backups {{ $labels.name }} are of a volume that's gone
+        expr: nixlab_removed_app_longhorn_backup_seconds
+        labels:
+          severity: info
     - name: essential.pipeline
       rules:
       - alert: Watchdog
@@ -693,6 +991,6 @@ metadata:
     app.kubernetes.io/name: prometheus
     app.kubernetes.io/part-of: prometheus
     app.kubernetes.io/version: v3.16.0
-    helm.sh/chart: prometheus-31.0.0
+    helm.sh/chart: prometheus-31.0.2
   name: prometheus-server
   namespace: monitoring

@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: alertmanager
     app.kubernetes.io/version: v0.35.1
-    helm.sh/chart: alertmanager-2.5.2
+    helm.sh/chart: alertmanager-2.5.3
   name: prometheus-alertmanager
   namespace: monitoring
 spec:
@@ -32,7 +32,7 @@ spec:
             - --watched-dir=/etc/alertmanager
             - --reload-url=http://127.0.0.1:9093/-/reload
             - --listen-address=0.0.0.0:8080
-          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2@sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -75,7 +75,7 @@ spec:
                 fieldRef:
                   apiVersion: v1
                   fieldPath: status.podIP
-          image: quay.io/prometheus/alertmanager:v0.35.1
+          image: quay.io/prometheus/alertmanager:v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:

@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: kube-state-metrics
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-9.1.0
+    helm.sh/chart: kube-state-metrics-9.1.1
   name: prometheus-kube-state-metrics
   namespace: monitoring
 spec:
@@ -35,7 +35,8 @@ spec:
         - args:
             - --port=8080
             - --resources=certificatesigningrequests,configmaps,cronjobs,daemonsets,deployments,endpointslices,horizontalpodautoscalers,ingresses,jobs,leases,limitranges,mutatingwebhookconfigurations,namespaces,networkpolicies,nodes,persistentvolumeclaims,persistentvolumes,poddisruptionbudgets,pods,replicasets,replicationcontrollers,resourcequotas,secrets,services,statefulsets,storageclasses,validatingwebhookconfigurations,volumeattachments
-          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+            - --custom-resource-state-config-file=/etc/customresourcestate/config.yaml
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -75,6 +76,10 @@ spec:
               drop:
                 - ALL
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /etc/customresourcestate
+              name: customresourcestate-config
+              readOnly: true
       dnsPolicy: ClusterFirst
       hostNetwork: false
       nodeSelector:
@@ -87,3 +92,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       serviceAccountName: prometheus-kube-state-metrics
+      volumes:
+        - configMap:
+            name: prometheus-kube-state-metrics-customresourcestate-config
+          name: customresourcestate-config

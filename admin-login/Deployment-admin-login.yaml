@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: admin-login
+  name: admin-login
+  namespace: admin-login
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: admin-login
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        nixlab.dev/secrets-hash: 2d15e6d077ba414c6ca4705b22627c1e092818fd77f1465c9c67c188da4cc19c
+      labels:
+        app.kubernetes.io/name: admin-login
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - preference:
+                matchExpressions:
+                  - key: node-role
+                    operator: In
+                    values:
+                      - worker
+              weight: 100
+      automountServiceAccountToken: false
+      containers:
+        - env:
+            - name: OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE
+              value: /etc/oauth2-proxy/emails
+            - name: OAUTH2_PROXY_CLIENT_ID
+              value: admin-login
+            - name: OAUTH2_PROXY_COOKIE_DOMAINS
+              value: .egor.house
+            - name: OAUTH2_PROXY_COOKIE_NAME
+              value: _nixlab_admin_login
+            - name: OAUTH2_PROXY_COOKIE_SECURE
+              value: "true"
+            - name: OAUTH2_PROXY_HTTP_ADDRESS
+              value: 0.0.0.0:4180
+            - name: OAUTH2_PROXY_OIDC_ISSUER_URL
+              value: https://auth.egor.house
+            - name: OAUTH2_PROXY_PROVIDER
+              value: oidc
+            - name: OAUTH2_PROXY_PROVIDER_DISPLAY_NAME
+              value: nixlab
+            - name: OAUTH2_PROXY_REDIRECT_URL
+              value: https://admin-login.egor.house/oauth2/callback
+            - name: OAUTH2_PROXY_REVERSE_PROXY
+              value: "true"
+            - name: OAUTH2_PROXY_SET_XAUTHREQUEST
+              value: "true"
+            - name: OAUTH2_PROXY_SKIP_PROVIDER_BUTTON
+              value: "true"
+            - name: OAUTH2_PROXY_UPSTREAMS
+              value: static://202
+            - name: OAUTH2_PROXY_WHITELIST_DOMAINS
+              value: .egor.house
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: client-secret
+                  name: sso-admin-login
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: cookie-secret
+                  name: admin-login
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+          name: admin-login
+          ports:
+            - containerPort: 4180
+              name: http
+          readinessProbe:
+            periodSeconds: 10
+            tcpSocket:
+              port: 4180
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - mountPath: /etc/oauth2-proxy
+              name: emails
+              readOnly: true
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - configMap:
+            name: admin-login-emails
+          name: emails

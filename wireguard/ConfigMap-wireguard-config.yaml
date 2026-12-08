@@ -124,7 +124,7 @@ data:
     Endpoint = __WG_SERVER_ENDPOINT__:51820
     AllowedIPs = 10.0.100.0/24, 192.168.1.250/32
     PersistentKeepalive = 25
-  dex.yaml: '{"connectors":[{"config":{"userHeader":"X-Remote-User"},"id":"vpn","name":"VPN","type":"authproxy"}],"enablePasswordDB":false,"issuer":"https://auth.egor.house","oauth2":{"responseTypes":["code"],"skipApprovalScreen":true},"staticClients":[{"id":"nextcloud","name":"nextcloud","redirectURIs":["https://nextcloud.egor.house/apps/user_oidc/code","https://nextcloud.egor.house/index.php/apps/user_oidc/code"],"secretEnv":"SSO_NEXTCLOUD_CLIENT_SECRET"}],"storage":{"type":"memory"},"web":{"http":"127.0.0.1:5556"}}'
+  dex.yaml: '{"connectors":[{"config":{"userHeader":"X-Remote-User"},"id":"vpn","name":"VPN","type":"authproxy"}],"enablePasswordDB":false,"issuer":"https://auth.egor.house","oauth2":{"responseTypes":["code"],"skipApprovalScreen":true},"staticClients":[{"id":"admin-login","name":"nixlab","redirectURIs":["https://admin-login.egor.house/oauth2/callback"],"secretEnv":"SSO_ADMIN_LOGIN_CLIENT_SECRET"},{"id":"nextcloud","name":"nextcloud","redirectURIs":["https://nextcloud.egor.house/apps/user_oidc/code","https://nextcloud.egor.house/index.php/apps/user_oidc/code"],"secretEnv":"SSO_NEXTCLOUD_CLIENT_SECRET"}],"storage":{"type":"memory"},"web":{"http":"127.0.0.1:5556"}}'
   egor-main: |
     [Interface]
     PrivateKey = __PASTE_EGOR-MAIN_PRIVATE_KEY_HERE__

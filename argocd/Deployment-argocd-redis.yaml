@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: argocd-redis
     app.kubernetes.io/part-of: argocd
-    app.kubernetes.io/version: v3.6.3
-    helm.sh/chart: argo-cd-10.20.0
+    app.kubernetes.io/version: v3.6.4
+    helm.sh/chart: argo-cd-10.20.4
   name: argocd-redis
   namespace: argocd
 spec:
@@ -25,7 +25,7 @@ spec:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: argocd-redis
         app.kubernetes.io/part-of: argocd
-        app.kubernetes.io/version: v3.6.3
+        app.kubernetes.io/version: v3.6.4
     spec:
       affinity:
         nodeAffinity:
@@ -59,7 +59,7 @@ spec:
                 secretKeyRef:
                   key: auth
                   name: argocd-redis
-          image: ecr-public.aws.com/docker/library/redis:8.6.4-alpine
+          image: ecr-public.aws.com/docker/library/redis:8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
           imagePullPolicy: IfNotPresent
           name: redis
           ports:

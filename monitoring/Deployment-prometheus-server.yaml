@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/name: prometheus
     app.kubernetes.io/part-of: prometheus
     app.kubernetes.io/version: v3.16.0
-    helm.sh/chart: prometheus-31.0.0
+    helm.sh/chart: prometheus-31.0.2
   name: prometheus-server
   namespace: monitoring
 spec:
@@ -36,7 +36,7 @@ spec:
             - --watched-dir=/etc/config
             - --listen-address=0.0.0.0:8080
             - --reload-url=http://127.0.0.1:9090/-/reload
-          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+          image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2@sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -72,7 +72,7 @@ spec:
             - --web.console.libraries=/etc/prometheus/console_libraries
             - --web.console.templates=/etc/prometheus/consoles
             - --web.enable-lifecycle
-          image: quay.io/prometheus/prometheus:v3.16.0
+          image: quay.io/prometheus/prometheus:v3.16.0@sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

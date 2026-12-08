@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  annotations:
+    nixlab.dev/exposure: lan
+  labels:
+    app.kubernetes.io/name: admin-login
+  name: admin-login
+  namespace: admin-login
+spec:
+  hostnames:
+    - admin-login.egor.house
+  parentRefs:
+    - name: nixlab
+      namespace: gateway-system
+      sectionName: https-admin-login-egor-house
+  rules:
+    - backendRefs:
+        - name: admin-login
+          port: 80
+      filters:
+        - extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: nixlab-lan-admin-login
+          type: ExtensionRef

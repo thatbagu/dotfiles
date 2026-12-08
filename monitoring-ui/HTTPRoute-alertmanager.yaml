@@ -1,0 +1,29 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  annotations:
+    nixlab.dev/exposure: lan
+  name: alertmanager
+  namespace: monitoring
+spec:
+  hostnames:
+    - alertmanager.egor.house
+  parentRefs:
+    - name: nixlab
+      namespace: gateway-system
+      sectionName: https-alertmanager-egor-house
+  rules:
+    - backendRefs:
+        - name: prometheus-alertmanager
+          port: 9093
+      filters:
+        - extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: nixlab-lan-alertmanager
+          type: ExtensionRef
+        - extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: nixlab-admin-login
+          type: ExtensionRef

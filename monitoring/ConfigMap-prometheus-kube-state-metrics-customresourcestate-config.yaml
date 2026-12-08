@@ -1,0 +1,37 @@
+apiVersion: v1
+data:
+  config.yaml: |
+    spec:
+      resources:
+      - groupVersionKind:
+          group: argoproj.io
+          kind: Application
+          version: v1alpha1
+        metricNamePrefix: nixlab_argocd_app
+        metrics:
+        - each:
+            info:
+              labelsFromPath:
+                name:
+                - metadata
+                - name
+            type: Info
+          help: An Argo CD Application's current or last sync operation, by phase.
+          labelsFromPath:
+            phase:
+            - status
+            - operationState
+            - phase
+          name: operation
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/instance: prometheus
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/part-of: kube-state-metrics
+    app.kubernetes.io/version: 2.20.0
+    helm.sh/chart: kube-state-metrics-9.1.1
+  name: prometheus-kube-state-metrics-customresourcestate-config
+  namespace: monitoring

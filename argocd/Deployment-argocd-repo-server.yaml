@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: argocd-repo-server
     app.kubernetes.io/part-of: argocd
-    app.kubernetes.io/version: v3.6.3
-    helm.sh/chart: argo-cd-10.20.0
+    app.kubernetes.io/version: v3.6.4
+    helm.sh/chart: argo-cd-10.20.4
   name: argocd-repo-server
   namespace: argocd
 spec:
@@ -22,7 +22,7 @@ spec:
     metadata:
       annotations:
         checksum/cm: 918d202a6dc6940a99bb7e4c25a76bbea6d6bc455f8b9b72e1ae66abc4a56d34
-        checksum/cmd-params: ed75dcf5032494b023dc935938b6b57b690c99bbebd72ed90cbe7a8ad2e9e9b1
+        checksum/cmd-params: 1fac69fdda54538699b1c2d67c3c6030f98dc773b465deb12fb1ed12358540a5
         checksum/cmp-cm: ae2ba2c9430903b65ed870591715d9e122e9c22e05cb43aec905f59ab19a6fba
       labels:
         app.kubernetes.io/component: repo-server
@@ -30,7 +30,7 @@ spec:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: argocd-repo-server
         app.kubernetes.io/part-of: argocd
-        app.kubernetes.io/version: v3.6.3
+        app.kubernetes.io/version: v3.6.4
     spec:
       affinity:
         nodeAffinity:
@@ -353,7 +353,7 @@ spec:
               value: /helm-working-dir
             - name: HELM_DATA_HOME
               value: /helm-working-dir
-          image: quay.io/argoproj/argocd:v3.6.3
+          image: quay.io/argoproj/argocd:v3.6.4@sha256:49f36ec5292e8009ef43e6404bdc123d59c0d52f992f9a6c9ec85e011a735121
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -445,7 +445,7 @@ spec:
           command:
             - sh
             - -c
-          image: quay.io/argoproj/argocd:v3.6.3
+          image: quay.io/argoproj/argocd:v3.6.4@sha256:49f36ec5292e8009ef43e6404bdc123d59c0d52f992f9a6c9ec85e011a735121
           imagePullPolicy: IfNotPresent
           name: copyutil
           resources: {}

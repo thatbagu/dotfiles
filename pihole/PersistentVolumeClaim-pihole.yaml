@@ -2,12 +2,14 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
   labels:
     app: pihole
     chart: pihole-2.39.0
     component: ""
     heritage: Helm
+    nixlab.dev/app: pihole
     release: pihole
   name: pihole
   namespace: pihole-system

@@ -9,6 +9,7 @@ data:
   controller.log.level: info
   controller.operation.processors: "5"
   controller.status.processors: "10"
+  controller.sync.timeout.seconds: "7200"
   dexserver.log.format: text
   dexserver.log.level: info
   notificationscontroller.log.format: text
@@ -17,6 +18,7 @@ data:
   repo.server: argocd-repo-server:8081
   reposerver.log.format: text
   reposerver.log.level: info
+  server.insecure: "true"
   server.log.format: text
   server.log.level: info
   server.repo.server.strict.tls: "false"
@@ -28,7 +30,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: argocd-cmd-params-cm
     app.kubernetes.io/part-of: argocd
-    app.kubernetes.io/version: v3.6.3
-    helm.sh/chart: argo-cd-10.20.0
+    app.kubernetes.io/version: v3.6.4
+    helm.sh/chart: argo-cd-10.20.4
   name: argocd-cmd-params-cm
   namespace: argocd
