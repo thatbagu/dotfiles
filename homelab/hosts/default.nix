@@ -27,6 +27,22 @@ inputs:
     ];
   };
 
+  # copilot.lua v2.0.2 (nixvim): GitHub's tarball of the tag no longer has
+  # nixpkgs' hash (same commit, same Lua files), and nothing caches it
+  # (hydraPlatforms = [ ]), so a fresh build (CI) failed. Drop this once
+  # nixpkgs carries the new hash.
+  nixpkgs.overlays = [
+    (_: prev: {
+      vimPlugins = prev.vimPlugins.extend (_: p: {
+        copilot-lua = p.copilot-lua.overrideAttrs (o: {
+          src = o.src.overrideAttrs {
+            outputHash = "sha256-/cYfC56DjPKEZagNg/3DP/yDs0bgTHFDPYEVd0JvVys=";
+          };
+        });
+      });
+    })
+  ];
+
   # Let the N100s ramp up only under real load: with the default
   # balance_performance, Kubernetes' constant small wakeups keep them near
   # turbo (~70 °C at idle).
